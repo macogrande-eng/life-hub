@@ -1,5 +1,5 @@
 // Screens
-const TABS=[['home','Home'],['money','Money'],['calendar','Calendar'],['health','Health'],['lists','Lists']];
+const TABS=[['home','Home'],['chat','Chat'],['money','Money'],['calendar','Calendar'],['health','Health'],['lists','Lists']];
 let tab='home';
 const card=(title,body,action)=>h`<section class="card"><div class="row"><h2>${title}</h2>${action?h`<button class="link" data-f="${action[1]}">${action[0]}</button>`:''}</div>${body}</section>`;
 const empty=t=>h`<p class="muted">${t}</p>`;
@@ -17,19 +17,29 @@ function startCard(m){return m?card('Set your starting balances',h`<p class="mut
 const billRows=m=>m.bills.length?m.bills.map(b=>item((b.paid?'✓ ':'')+b.name,b.paid?(b.paidAmount?'Paid '+money(b.paidAmount):'Paid'):('Not paid'+(b.dueDay?' · due day '+b.dueDay:'')),money(b.amount),b.paid?'':call('payBill',b.name),b.paid?'paid':(b.daysUntil!==''&&b.daysUntil<=2?'due':''))):empty('No bills yet.');
 const moveRows=(m,n)=>m.moves.length?m.moves.slice(0,n).map(x=>item(x.to==='buy'?x.toLabel:x.fromLabel+' → '+x.toLabel,day(x.date)+(x.to==='buy'?' · from '+x.fromLabel:'')+(x.category?' · '+x.category:''),money(x.amount),call('undoMove',x.id))):empty('Nothing recorded yet.');
 
+const due=(s,n)=>(s.debtDue||[]).find(x=>x.name===n);
+const dueText=x=>money(x.amount)+(x.days<0?' was due ':' due ')+day(x.next);
 const V={
+chat(){const s=S.snap;if(!s.money||!s.money.on)return startCard(s.money);
+ if(!s.chat||!s.chat.ready)return card('Chat is off',empty('Add GEMINI_API_KEY in the script settings, then refresh.'));
+ return h`<section class="card"><div class="row"><h2>Chat</h2>${C.log.length?h`<button class="link" data-f="${call('chatClear')}">Clear</button>`:''}</div>
+ ${C.log.length?C.log.map((x,i)=>h`<div class="msg ${x.role}">${x.text}</div>${(x.proposals||[]).map((p,j)=>h`<div class="prop"><b>${p.text}</b>${p.effect.map(e=>h`<small>${e}</small>`)}${p.state?h`<small>${p.state}</small>`:h`<div class="two"><button class="primary" data-f="${call('chatSave',i,j)}">Save</button><button class="secondary" data-f="${call('chatDrop',i,j)}">Cancel</button></div>`}</div>`)}`):empty('Try: "20 at Fry\'s", "what bills are unpaid?", "checking is 150", or "Cash App Borrow is now due Jan 15".')}
+ ${C.busy?empty('Thinking…'):''}</section>
+ <form id="chatf" class="chatbar"><input id="chatin" aria-label="Message" autocomplete="off" maxlength="500" placeholder="Tell or ask" value="${C.draft}"><button class="primary" ${C.busy?'disabled':''}>Send</button></form>
+ ${empty('Your balances, bills and recent entries are sent to Google Gemini to answer.')}`},
 home(){const s=S.snap,m=s.money,hb=s.habits,on=m&&m.on;return h`
  ${on?h`<button class="card hero" data-f="${call('setBal','acct:Checking')}"><span class="muted">Left to spend (checking)</span><span class="amount ${m.checking.balance<0?'bill':'money'}">${money(m.checking.balance)}</span><span class="link">Tap to correct</span></button>
  <div class="two"><button class="card" data-f="${call('setBal','acct:Savings')}"><span class="muted">Bill money (savings)</span><span class="amount small">${money(m.savings.balance)}</span></button><button class="card" data-f="${call('setBal','acct:Cash App')}"><span class="muted">Cash App balance</span><span class="amount small">${money(m.cash.balance)}</span></button></div>
  <button class="primary" data-f="${call('move')}">Move money</button>
  <div class="two"><button class="secondary" data-f="${call('spend')}">+ Purchase</button><button class="secondary" data-f="${call('add')}">+ Add other</button></div>
  ${card('Bills',h`<p class="muted">${m.unpaidTotal?money(m.unpaidTotal)+' not paid yet':'All paid'}</p>${billRows(m)}`)}
+ ${(s.debtDue||[]).some(x=>x.days<=14)?card('Debt payments coming',s.debtDue.filter(x=>x.days<=14).map(x=>item(x.name,dueText(x),money(x.amount),call('debt',x.name),x.days<=2?'due':''))):''}
  ${card('What I owe',h`<p><span class="amount small debt">${money(m.owedTotal)}</span></p>`,['See all',call('go','money')])}`:h`${startCard(m)}<button class="secondary" data-f="${call('add')}">+ Add other</button>`}
  ${card("Today's habits",hb.list.length?h`<div class="chips">${hb.list.map(x=>h`<button class="pill ${x.days.includes(hb.today)?'on':''}" aria-pressed="${x.days.includes(hb.today)}" data-f="${call('habit',x.name)}">${x.name} · ${x.count} this week</button>`)}</div>`:empty('No habits set. Add them in Settings.'))}`},
 money(){const s=S.snap,m=s.money;if(!m||!m.on)return startCard(m);return h`
  <button class="primary" data-f="${call('move')}">Move money</button>
  ${card('Recent moves',moveRows(m,30))}
- ${card('What I owe · '+money(m.owedTotal),m.owes.map(d=>item(d.name,'Tap to pay or correct',money(d.balance),call('debt',d.name))),['Add',call('addDebt')])}
+ ${card('What I owe · '+money(m.owedTotal),m.owes.map(d=>item(d.name,due(s,d.name)?dueText(due(s,d.name)):'Tap to pay or correct',money(d.balance),call('debt',d.name))),['Add',call('addDebt')])}
  ${card('Bills this round',billRows(m))}
  ${card('Bill list · '+money(s.monthlyBills)+' a month',s.bills.map(b=>item(b.name,'Day '+b.dueDay+' · '+b.paidWith+(b.autopay?' · autopay':''),money(b.amount),call('editBill',b.name))),['Add',call('editBill','')])}
  ${card('Coming costs',s.comingCosts.length?s.comingCosts.map(c=>item(c.name,'Due '+day(c.due),money(c.amount),call('comingItem',c.name))):empty('None.'),['Add',call('coming')])}
@@ -65,7 +75,22 @@ function healthView(d){return h`
  ${card('Last 30 days',d.log.length?d.log.map(l=>h`<div class="line col"><span>${l.item}${l.value!==''?': '+l.value:''}</span><small>${day(l.date)} · ${l.type}${l.notes?' · '+l.notes:''}</small></div>`):empty('Nothing logged.'))}`}
 async function loadHealth(){S.healthLoading=true;S.healthError='';try{const j=await http(API+'?health='+encodeURIComponent(S.health));if(j.ok)S.healthData=j.data;else S.healthError=j.error}catch(e){S.healthError="Couldn't load. Try again when online."}S.healthLoading=false;if(S.healthData||S.healthError){if(tab==='health')$('#main').innerHTML=banners()+(S.healthData?V.health():card('History',empty(S.healthError),['Change key',call('healthKey')]))}}
 
+const C={log:[],draft:'',busy:false};
+async function chatSend(){const text=C.draft.trim();if(!text||C.busy)return;if(!navigator.onLine)return toast('Chat needs a connection',true);
+ if(S.queue.length)return toast('Wait for pending updates to send first',true);
+ const history=C.log.map(x=>({role:x.role,text:x.text+(x.proposals||[]).map(p=>' ['+p.text+(p.state?': '+p.state:'')+']').join('')}));
+ C.log.push({role:'user',text});C.draft='';C.busy=true;render();
+ try{const r=await ask('chat',{text,history});C.log.push({role:'bot',text:r.reply,proposals:r.proposals})}catch(e){C.log.push({role:'bot',text:e.message||'No connection. Try again.'});C.draft=text}
+ C.busy=false;render();window.scrollTo(0,document.body.scrollHeight)}
+document.addEventListener('input',e=>{if(e.target.id==='chatin')C.draft=e.target.value});
+document.addEventListener('submit',e=>{if(e.target.id==='chatf'){e.preventDefault();chatSend()}});
 const nav={
+chatSave(i,j){const p=C.log[i].proposals[j];if(p.state)return;p.state='Sent to save';
+ // older cards were worked out from older balances
+ C.log.forEach(x=>(x.proposals||[]).forEach(q=>{if(!q.state&&q.action==='setBalance'&&p.action==='move')q.state='Expired: ask again'}));
+ act(p.action,p.data,p.text)},
+chatDrop(i,j){C.log[i].proposals[j].state='Cancelled';render()},
+chatClear(){C.log=[];render()},
 go(t){tab=t;if(t==='health'){S.healthData=null;S.healthError=''}render();scrollTo(0,0)},
 add(){openSheet('Add',h`<div class="stack">${[['income','Money in'],['appt','Appointment or to-do'],['need','Need or want'],['health','Health entry'],['coming','Coming cost']].map(x=>h`<button class="secondary" data-f="${x[0]==='appt'?call('appt',0):call(x[0])}">${x[1]}</button>`)}</div>`)},
 habit(name){if(S.queue.some(q=>q.action==='checkHabit'&&q.data.habit===name))return;act('checkHabit',{habit:name,date:iso()},name)},
