@@ -30,4 +30,5 @@ input.big{font-size:30px!important;font-weight:700}
 fieldset{border:0;padding:0;margin:0}.chip{display:block;position:relative}.chip input{position:absolute;opacity:0}.chip span{display:block;border:1px solid #3A4350;border-radius:999px;padding:10px 14px}.chip input:checked+span{background:#3DDC97;border-color:#3DDC97;color:#0B1F17;font-weight:600}.chip input:focus-visible+span{outline:2px solid #fff}
 .check{flex-direction:row;align-items:center;gap:10px;min-height:44px}.check input{width:20px;height:20px}
 .err{color:#FF8FAE;margin:0}
+.linkbtn{display:block;text-align:center;text-decoration:none}button.card{width:100%}
 #toast{position:fixed;left:16px;right:16px;bottom:96px;max-width:528px;margin:auto;background:#E8ECF1;color:#0E1116;padding:12px 14px;border-radius:12px;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}#toast.show{opacity:1}#toast.bad{background:#FF5C8A}

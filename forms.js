@@ -1,37 +1,55 @@
 // Every action the app can send
 const cats=()=>S.snap.settings.categories, cardNames=()=>S.snap.debts.map(d=>d.name);
 const clean=d=>Object.fromEntries(Object.entries(d).filter(([k,v])=>v!==''));
-// The 15th check holds bill money; the second check of the month pays bills in full
-const holdsBills=date=>date===S.snap.paycheck.payDate?!!S.snap.paycheck.hold:+date.slice(8,10)<=20;
-function cardField(date){const p=S.snap.paycheck,full=date===p.payDate?p.billsCard.amount:Math.round(S.snap.bills.filter(b=>b.paidWith==='Bills card').reduce((t,b)=>t+b.amount,0)*100)/100;
- return {n:'cardAmount',l:'Bills card statement you are paying',t:'money',v:full}}
+// Places money can come from or go to
+const acctPlaces=[['acct:Checking','Checking (left to spend)'],['acct:Savings','Savings (bill money)'],['acct:Cash App','Cash App balance']];
+const fromPlaces=m=>[...acctPlaces,...m.owes.filter(d=>d.canFrom).map(d=>['debt:'+d.name,d.name+' (owe more)']),['in:Paycheck','Paycheck'],['in:Other','Other money in']];
+const toPlaces=m=>[['buy','A purchase'],...m.bills.filter(b=>b.to.startsWith('bill:')).map(b=>[b.to,'Bill: '+b.name]),...acctPlaces,...m.owes.map(d=>['debt:'+d.name,'Pay '+d.name])];
+const placeName=p=>p==='acct:Savings'?'Savings':p==='acct:Cash App'?'Cash App balance':p==='acct:Checking'?'Checking':p.slice(p.indexOf(':')+1);
+const needMoney=()=>{const m=S.snap.money;if(m&&m.on)return m;toast('Set your starting balances first',true);return null};
 
 const F={
-spend(pre={}){const st=S.snap.stores||[];
- form({title:'Log spending',ok:'Log it',fields:[
-  {n:'amount',l:'Amount',t:'money',req:1,big:1,v:pre.amount},{n:'store',l:'Store',req:1,list:st.map(x=>x.store),v:pre.store},
-  {n:'category',l:'Category',t:'chips',o:cats(),v:pre.category},{n:'paidWith',l:'Paid with',t:'chips',o:['Bank','Credit card','Cash'],v:'Bank'},
-  {n:'card',l:'Which card (credit only)',t:'select',o:[['','—'],...cardNames()]},{n:'why',l:'Why',t:'select',o:[['','—'],...S.snap.settings.reasons]},
-  {n:'date',l:'Date',t:'date',v:iso()},{n:'notes',l:'Notes'}],
- after(el){el.elements.store.addEventListener('change',()=>{const m=st.find(x=>x.store.toLowerCase()===el.elements.store.value.trim().toLowerCase());if(!m)return;
-   el.querySelectorAll('[name=category]').forEach(r=>r.checked=r.value===m.category);
-   el.querySelectorAll('[name=paidWith]').forEach(r=>r.checked=r.value===(m.paidWith||'Bank'))})},
- submit(d){if(!d.category)throw new Error('Pick a category');if(d.paidWith==='Credit card'){if(!d.card)throw new Error('Pick which card')}else d.card='';
-  act('logSpending',clean(d),money(d.amount)+' at '+d.store)}})},
-income(){form({title:'Money in (not pay)',fields:[{n:'amount',l:'Amount',t:'money',req:1,big:1},{n:'from',l:'From',req:1,list:['Brittany','Refund','Side income']},{n:'for',l:'What for'},{n:'date',l:'Date',t:'date',v:iso()}],
- submit:d=>act('logIncome',clean(d),'Money in '+money(d.amount))})},
-payday(date,expected){const hold=holdsBills(date),p=S.snap.paycheck,paidAlready=date===p.payDate&&p.billsCard.paid;
- form({title:'Payday',ok:hold?'Log pay':'Log pay and mark bills paid',note:hold?'Logs your paycheck. Bill money from this check stays in your account until the next one, so nothing is marked paid.':'Logs your paycheck and marks every unpaid direct bill (full amount) and the bills card paid.',
- fields:[{n:'amount',l:'Amount that landed (expected '+money(expected)+')',t:'money',req:1,big:1},...(hold||paidAlready?[]:[cardField(date)]),{n:'arrived',l:'Day it landed',t:'date',v:iso()}],
- extra:hold?[]:[['Only log the paycheck',()=>{const v=$('#frm').elements.amount.value.replace(/[$,]/g,''),a=$('#frm').elements.arrived.value;if(!(+v>0)){$('#ferr').textContent='Enter the amount first';return}act('logPaycheck',{amount:v,date,arrived:a},'Paycheck');closeSheet()}]],
- submit:d=>act('payday',clean({...d,date}),'Payday')})},
-allPaid(){const p=S.snap.paycheck;form({title:'Mark all bills paid',ok:'Mark paid',note:'Marks every unpaid direct bill (full amount) and the bills card paid from this check.',fields:p.billsCard.paid?[]:[cardField(p.payDate)],submit:d=>act('payday',clean({...d,date:p.payDate}),'Bills paid')})},
-fixPay(){const p=S.snap.paycheck;form({title:'Fix paycheck amount',note:'Replaces '+money(p.actual)+' for the '+day(p.payDate)+' check.',fields:[{n:'amount',l:'Amount that landed',t:'money',req:1,big:1,v:p.actual}],submit:d=>act('logPaycheck',{amount:d.amount,date:p.payDate,...(p.started!==p.payDate?{arrived:p.started}:{})},'Paycheck')})},
+move(pre={}){const m=needMoney();if(!m)return;const st=S.snap.stores||[];
+ form({title:'Move money',ok:'Save',note:'From loses it. To gets it.',fields:[
+  {n:'amount',l:'How much?',t:'money',req:1,big:1,v:pre.amount},
+  {n:'from',l:'From where?',t:'select',o:[['','Pick one'],...fromPlaces(m)],v:pre.from||''},
+  {n:'to',l:'To where?',t:'select',o:[['','Pick one'],...toPlaces(m)],v:pre.to||''},
+  {n:'note',l:'Store or note',list:st.map(x=>x.store),v:pre.note},{n:'category',l:'Category',t:'select',o:[['','—'],...cats()],v:pre.category||''},
+  {n:'date',l:'Date',t:'date',v:iso()}],
+ after(el){const e=el.elements,show=()=>{e.category.closest('label').hidden=e.to.value!=='buy'};
+  e.to.addEventListener('change',()=>{const b=m.bills.find(x=>x.to===e.to.value);if(b){if(!e.from.value)e.from.value='acct:Savings';if(!e.amount.value)e.amount.value=b.amount}
+   else if(e.to.value==='buy'&&!e.from.value)e.from.value='acct:Checking';show()});
+  e.note.addEventListener('change',()=>{const s=st.find(x=>x.store.toLowerCase()===e.note.value.trim().toLowerCase());if(s&&!e.category.value)e.category.value=s.category});show()},
+ submit(d){if(!(+d.amount>0))throw new Error('Enter an amount above zero');if(!d.from)throw new Error('Pick where it came from');if(!d.to)throw new Error('Pick where it went');if(d.from===d.to)throw new Error('From and To are the same');
+  if(d.from.startsWith('in:')&&(d.to==='buy'||d.to.startsWith('bill:')))throw new Error('Log money in to an account or card first');
+  if(d.to==='buy'&&!d.note)throw new Error('Add the store or a note');if(d.to!=='buy')d.category='';
+  act('move',clean(d),money(d.amount)+' '+placeName(d.from)+' to '+(d.to==='buy'?d.note:placeName(d.to)))}})},
+spend(){F.move({from:'acct:Checking',to:'buy'})},
+income(){F.move({from:'in:Paycheck',to:'acct:Checking'})},
+payBill(name){const m=needMoney();if(!m)return;const b=m.bills.find(x=>x.name===name);F.move({amount:b.amount,from:'acct:Savings',to:b.to})},
+undoMove(id){const x=S.snap.money.moves.find(v=>v.id===id);confirmDo('Delete entry',money(x.amount)+', '+x.fromLabel+' to '+x.toLabel+'. Balances are put back. To fix a mistake, delete it and enter it again.','Delete',()=>act('deleteMove',{id},'Delete '+money(x.amount)))},
+setBal(place){const m=needMoney();if(!m)return;const debt=place.startsWith('debt:'),name=placeName(place);
+ const cur=debt?m.owes.find(d=>'debt:'+d.name===place).balance:{'acct:Checking':m.checking,'acct:Savings':m.savings,'acct:Cash App':m.cash}[place].balance;
+ form({title:'Correct '+name,note:(debt?'What you owe now.':'What the bank shows now (use the available amount).')+' The app has '+money(cur)+'.',fields:[{n:'balance',l:debt?'Amount owed':'Balance',t:'money',req:1,big:1}],submit:d=>act('setBalance',{place,balance:d.balance},name+' balance')})},
+setup(){const s=S.snap,m=s.money;if(!m)return;const owes=[...m.owes];if(!owes.some(d=>d.name==='Concora'))owes.push({name:'Concora',balance:''});
+ const have=k=>m.on?m[k].balance:'';
+ form({title:'Starting balances',ok:'Save balances',note:'Enter today\'s numbers. For savings use the available amount.',fields:[
+  {n:'checking',l:'Checking',t:'money',req:1,v:have('checking')},{n:'savings',l:'Savings (bill money)',t:'money',req:1,v:have('savings')},{n:'cash',l:'Cash App balance',t:'money',req:1,v:have('cash')},
+  ...owes.map((d,i)=>({n:'o'+i,l:'You owe: '+d.name,t:'money',req:1,v:d.balance})),
+  ...m.bills.filter(b=>!b.paid).map((b,i)=>({n:'p'+i,l:b.name+': already paid, or not due until after the next month-end check',t:'check',v:false}))],
+ submit(d){const o={};owes.forEach((x,i)=>o[x.name]=d['o'+i]);const paid=m.bills.filter(b=>!b.paid).filter((b,i)=>d['p'+i]).map(b=>b.name);
+  act('moneySetup',{checking:d.checking,savings:d.savings,cash:d.cash,owes:o,paid},'Starting balances')}})},
+feedRefresh(){F.feedCall('feedRefresh')},
+feedFinish(){F.feedCall('feedFinish')},
+feedConnect(){F.feedCall('feedConnect')},
+async feedCall(action,data={}){if(!navigator.onLine)return toast('This needs a connection',true);toast('Working…');
+ try{const r=await ask(action,data);render();if(r&&r.url){if(!/^https:\/\/([a-z0-9-]+\.)*plaid\.com\//i.test(r.url))throw new Error('Unexpected link');
+   openSheet('Plaid sign-in',h`<p class="muted">${r.message}</p><a class="primary linkbtn" href="${r.url}" target="_blank" rel="noopener noreferrer">Open Plaid</a>`)}else toast(typeof r==='string'?r:r.message)}catch(e){toast(e.message,true)}},
+feedAccount(key){const m=needMoney();if(!m)return;const a=S.snap.feed.accounts.find(x=>x.key===key);
+ form({title:a.name,note:'Bank says '+money(a.balance)+'.',ok:'Save match',fields:[{n:'place',l:'This account is',t:'select',o:[['','Not matched'],...acctPlaces,...m.owes.map(d=>['debt:'+d.name,d.name])],v:a.place}],
+ extra:a.place?[['Use '+money(a.balance)+' in the app',()=>{act('feedUse',{key},'Use bank balance');closeSheet()}]]:[],
+ submit:d=>act('feedMap',{key,place:d.place},'Match account')})},
 regularPay(){form({title:'Regular take-home pay',note:"Changes the expected amount on every check.",fields:[{n:'amount',l:'Amount per check',t:'money',req:1,big:1}],submit:d=>act('setRegularPay',d,'Regular pay')})},
-bill(name){const s=S.snap,p=s.paycheck,d=p.direct.find(x=>x.name===name),amt=name==='Bills card'?p.billsCard.amount:d.amount,paid=name==='Bills card'?p.billsCard.paid:d.paid;
- if(paid)return confirmDo('Undo '+name,'Mark it unpaid for this check? Any balance change is reversed.','Mark unpaid',()=>act('unmarkPaid',{name,forCheck:p.payDate},'Unpay '+name));
- const covered=name==='Bills card'?p.billsCard.covered:d.covered;
- form({title:p.hold?name+': paying early?':'Mark '+name+' paid',ok:'Mark paid',note:p.hold?(covered?'Already paid from the last check. ':money(amt)+' is held from this check and paid from the next one. ')+'Only record a payment here if money really left your account.':'',fields:[{n:'amount',l:p.hold?'Amount you paid':'Amount',t:'money',v:p.hold?'':amt,req:1}],submit:v=>act('markPaid',{name,forCheck:p.payDate,amount:v.amount},name+' paid')})},
 editBill(name){const b=S.snap.bills.find(x=>x.name===name)||{paidWith:'Bills card',category:''},isNew=!name;
  form({title:isNew?'Add bill':'Change '+name,fields:[{n:'name',l:'Name',req:1,v:b.name},{n:'amount',l:'Monthly amount',t:'money',req:1,v:b.amount},{n:'dueDay',l:'Due day of month',t:'number',req:1,v:b.dueDay},
   {n:'paidWith',l:'Paid with',t:'chips',o:['Direct','Bills card'],v:b.paidWith},{n:'category',l:'Category',v:b.category},{n:'autopay',l:'Autopay',t:'check',v:b.autopay},
@@ -39,57 +57,24 @@ editBill(name){const b=S.snap.bills.find(x=>x.name===name)||{paidWith:'Bills car
  extra:isNew?[]:[['Remove bill',()=>confirmDo('Remove '+name,'Deletes the bill and its calendar reminders. Past payments stay.','Remove',()=>act('removeBill',{name},'Remove '+name)),1]],
  submit(d){const out=clean(d);if(d.reminder)out.reminder=d.reminder==='true';if(isNew)act('addBill',out,'Add '+d.name);else{const nn=out.name;out.name=name;if(nn!==name)out.newName=nn;act('changeBill',out,'Change '+name)}}})},
 addDebt(){form({title:'Add debt',fields:[{n:'name',l:'Name',req:1},{n:'balance',l:'Balance',t:'money',req:1},{n:'minimum',l:'Minimum payment',t:'money'},{n:'dueDay',l:'Due day',t:'number'},{n:'apr',l:'APR %',t:'money'},{n:'notes',l:'Notes'}],submit:d=>act('addDebt',clean(d),'Add debt '+d.name)})},
-debt(name){const d=S.snap.debts.find(x=>x.name===name);
- openSheet(name,h`<p class="amount debt">${money(d.balance)}</p><div class="stack"><button class="primary" data-do="payDebt">Log extra payment</button><button class="secondary" data-do="cardCheck">Balance check</button><button class="secondary" data-do="setBal">Set balance</button><button class="secondary" data-do="schedule">Payment schedule</button></div>`);
- $('#sheet').querySelectorAll('[data-do]').forEach(b=>b.onclick=()=>F[b.dataset.do](name))},
-payDebt(name){form({title:'Pay '+name,note:'Money leaving this check. Lowers the balance.',fields:[{n:'amount',l:'Amount',t:'money',req:1,big:1},{n:'date',l:'Date',t:'date',v:iso()},{n:'notes',l:'Notes'}],submit:d=>act('logPayment',clean({type:'Extra debt',name,forCheck:S.snap.paycheck.payDate,...d}),'Pay '+name)})},
-setBal(name){form({title:'Set '+name+' balance',fields:[{n:'balance',l:'Balance',t:'money',req:1,big:1}],submit:d=>act('updateDebtBalance',{name,...d},name+' balance')})},
-schedule(name){const c=(S.snap.debtPayments||[]).find(x=>x.name===name)||{};
- form({title:name+' schedule',fields:[{n:'every',l:'How often',t:'select',o:['once','weekly','2 weeks','monthly','none'],v:c.every||'once'},{n:'amount',l:'Amount',t:'money',v:c.amount},{n:'nextDate',l:'Next payment date',t:'date',v:c.next}],
- submit(d){if(d.every!=='none'&&(!d.amount||!d.nextDate))throw new Error('Amount and date are required');act('setDebtSchedule',clean({name,...d}),name+' schedule')}})},
-bankCheck(){const a=(S.snap.accounts||[])[0];balance('checkBank',{account:a?a.name:'Checking'},'Bank balance check','Current balance (not "available")')},
-cardCheck(name){balance('checkCard',{name},name+' balance check','Current card balance')},
+debt(name){const m=needMoney();if(!m)return;const d=m.owes.find(x=>x.name===name);
+ openSheet(name,h`<p class="amount debt">${money(d.balance)}</p><div class="stack"><button class="primary" id="dpay">Pay it</button><button class="secondary" id="dset">Correct amount owed</button></div>`);
+ $('#dpay').onclick=()=>{closeSheet();F.move({to:'debt:'+name,from:'acct:Savings'})};$('#dset').onclick=()=>{closeSheet();F.setBal('debt:'+name)}},
 coming(pre={}){form({title:'Add coming cost',fields:[{n:'name',l:'Name',req:1,v:pre.name},{n:'amount',l:'Total amount',t:'money',req:1,v:pre.amount},{n:'dueDate',l:'Due date',t:'date',req:1}],submit:d=>act('addComingCost',d,'Coming cost '+d.name)})},
 comingItem(name){const c=S.snap.comingCosts.find(x=>x.name===name);
- form({title:name,note:money(c.saved)+' saved of '+money(c.amount)+', due '+day(c.due),ok:'Put money toward it',fields:[{n:'amount',l:'Amount',t:'money',req:1,v:c.perCheck||''}],
- extra:[['Remove',()=>confirmDo('Remove '+name,'Deletes it and its calendar reminder.','Remove',()=>act('removeComingCost',{name},'Remove '+name)),1]],
- submit:d=>act('logPayment',{type:'Coming cost',name,amount:d.amount,forCheck:S.snap.paycheck.payDate,date:iso()},'Toward '+name)})},
-savings(){form({title:'Add to emergency fund',fields:[{n:'amount',l:'Amount',t:'money',req:1,big:1,v:S.snap.sweep.due?S.snap.sweep.amount:''}],submit:d=>act('logPayment',{type:'Savings',name:'Emergency fund',amount:d.amount,forCheck:S.snap.paycheck.payDate,date:iso()},'Savings')})},
+ form({title:name,note:money(c.amount)+', due '+day(c.due),ok:'Remove it',fields:[],submit:()=>act('removeComingCost',{name},'Remove '+name)})},
 appt(row){const a=row?S.snap.appointments.find(x=>x.row===row):null,ref=a&&{row:a.row,key:a.key,item:a.item};
  let time=a&&a.time||'';
  form({title:a?'Edit':'Add appointment or to-do',note:'With a date it goes on your Gmail calendar. Without one it is a to-do.',fields:[{n:'item',l:'What',req:1,v:a&&a.item},{n:'date',l:'Date (optional)',t:'date',v:a&&a.date},{n:'time',l:'Time, like 10:20 AM (optional)',v:time},{n:'category',l:'Category',v:a?a.category:'',list:['Medical','Dental','Vision','Kids','Car','Home','Other']},{n:'notes',l:a?'New notes (blank keeps current)':'Notes'}],
  extra:a?[['Mark done',()=>{act('markAppointmentDone',ref,'Done: '+a.item);closeSheet()}],['Cancel appointment',()=>confirmDo('Cancel '+a.item,'Deletes it and its calendar event.','Delete',()=>act('removeAppointment',ref,'Remove '+a.item)),1]]:[],
  submit(d){if(!a)return act('addAppointment',clean(d),'Add '+d.item);const out={...ref,newItem:d.item,date:d.date,time:d.date?d.time:'',category:d.category};if(d.notes)out.notes=d.notes;act('updateAppointment',out,'Update '+d.item)}})},
 need(){form({title:'Add to list',fields:[{n:'item',l:'Item',req:1},{n:'kind',l:'Kind',t:'chips',o:['Need','Want'],v:'Need'},{n:'for',l:'For'},{n:'cost',l:'Estimated cost',t:'money'}],submit:d=>act('addNeed',clean(d),'Add '+d.item)})},
-needItem(row){const n=S.snap.needs.find(x=>x.row===row),ref={row:n.row,key:n.key};
- form({title:n.item,ok:'Mark bought',fields:[{n:'amount',l:'Paid',t:'money',v:n.cost},{n:'store',l:'Store'},{n:'category',l:'Category',t:'select',o:cats(),v:'Other'},{n:'paidWith',l:'Paid with',t:'select',o:['Bank','Cash']}],
- note:'Enter store and amount to log the spending too. For a credit card, mark bought without them, then use Log spending.',
+needItem(row){const n=S.snap.needs.find(x=>x.row===row),ref={row:n.row,key:n.key},on=S.snap.money&&S.snap.money.on;
+ form({title:n.item,ok:'Mark bought',fields:[],note:on?'Next you can record what you paid.':'',
  extra:[['Save toward it (coming cost)',()=>form({title:'Save toward '+n.item,fields:[{n:'amount',l:'Amount',t:'money',req:1,v:n.cost},{n:'dueDate',l:'Need it by',t:'date',req:1}],submit:d=>act('needToComingCost',{...ref,...d},'Save for '+n.item)})],['Drop from list',()=>{act('updateNeed',{...ref,status:'Dropped'},'Drop '+n.item);closeSheet()},1]],
- submit(d){if(!!d.store!==!!d.amount&&d.store)throw new Error('Enter the amount too');act('updateNeed',{...ref,status:'Bought',...(d.store&&d.amount?d:{})},'Bought '+n.item)}})},
+ submit(){act('updateNeed',{...ref,status:'Bought'},'Bought '+n.item);if(on){closeSheet();F.move({amount:n.cost,from:'acct:Checking',to:'buy',note:n.item});return true}}})},
 health(){form({title:'Health log',fields:[{n:'type',l:'Type',t:'chips',o:['Medication','Symptom','Reading','Note'],v:'Note'},{n:'item',l:'What',req:1},{n:'value',l:'Value (dose, number, severity)'},{n:'date',l:'Date',t:'date',v:iso()},{n:'notes',l:'Notes'}],submit:d=>act('logHealth',clean(d),'Health: '+d.item)})},
 profile(){form({title:'Health profile',note:'Brittany sees this on her read-only page.',fields:[{n:'field',l:'Field',t:'select',o:['Conditions','Medications','Allergies','Doctors','Pharmacy','Insurance','Emergency contacts','Blood type','Other notes']},{n:'value',l:'Value (replaces what is there)',req:1},{n:'notes',l:'Notes'}],submit:d=>{act('setHealthProfile',clean(d),'Profile '+d.field);S.healthData=null}})},
 healthKey(){form({title:'Show my health history here',note:"Paste Brittany's health link or the health token. It stays on this device.",fields:[{n:'k',l:'Link or token',req:1}],submit:d=>{S.health=d.k.replace(/^.*#t=/,'');store.set('health',S.health);S.healthData=null;render()}})},
-undo(tab,i){const e=S.snap.recent[tab][i],v=e.values,names={spending:'Spending',payments:'Payments',moneyIn:'Money In'};
- const what=tab==='spending'?money(v[1])+' at '+v[2]:tab==='payments'?v[1]+' '+v[2]+' '+money(v[3]):money(v[1])+' from '+v[2];
- confirmDo('Delete entry',what+'. To fix a mistake, delete it and log it again.','Delete',()=>act('deleteEntry',{tab:names[tab],row:e.row,key:e.key},'Delete '+what))},
-list(key,label){form({title:label,note:'Separate with commas.'+(key==='habits'?' Up to 5.':''),fields:[{n:'value',l:label,req:1,v:S.snap.settings[key].join(', ')}],submit:d=>act('setSetting',{key,value:d.value.split(',').map(x=>x.trim()).filter(Boolean)},label)})},
-goal(){form({title:'Emergency fund goal',fields:[{n:'value',l:'Goal',t:'money',req:1,v:S.snap.emergencyFund.goal}],submit:d=>act('setSetting',{key:'emergencyGoal',value:d.value},'Goal')})},
-targets(){const t=Object.fromEntries(S.snap.targets.map(x=>[x.category,x]));
- form({title:'Spending targets per check',note:'Blank means no target. Suggestions appear after 2 checks of logging.',fields:cats().map((c,i)=>({n:'c'+i,l:c+(t[c]&&t[c].suggested?' (suggested '+money(t[c].suggested)+')':''),t:'money',v:t[c]&&t[c].target||''})),
- submit(d){const v={};cats().forEach((c,i)=>{if(d['c'+i])v[c]=d['c'+i]});
-  // an all-blank set is refused by the server, so send a zero entry to clear
-  act('setSetting',{key:'spendingTargets',value:Object.keys(v).length?v:{[cats()[0]]:0}},'Targets')}})}
+list(key,label){form({title:label,note:'Separate with commas.'+(key==='habits'?' Up to 5.':''),fields:[{n:'value',l:label,req:1,v:S.snap.settings[key].join(', ')}],submit:d=>act('setSetting',{key,value:d.value.split(',').map(x=>x.trim()).filter(Boolean)},label)})}
 };
-// Preview first, then the user decides what to save
-function balance(action,base,title,label){
- form({title,ok:'Compare',fields:[{n:'balance',l:label,t:'money',req:1,big:1}],async submit(d){
-  if(!navigator.onLine)throw new Error('Balance checks need a connection');
-  if(S.queue.length)throw new Error('Wait for pending updates to send first');
-  const show=async posted=>{const data={...base,balance:d.balance,...(posted===undefined?{}:{todayPosted:posted})};
-   const r=await ask(action,{...data,apply:false});
-   if(r.askTodayPosted&&posted===undefined){openSheet(title,h`<p>Has this posted to your account yet?</p><ul>${r.todayEvents.map(x=>h`<li>${x}</li>`)}</ul><div class="stack"><button class="primary" id="yes">Yes, posted</button><button class="secondary" id="no">Not yet</button></div>`);
-    $('#yes').onclick=()=>show(true).catch(e=>toast(e.message,true));$('#no').onclick=()=>show(false).catch(e=>toast(e.message,true));return}
-   form({title,note:r.message+(r.expected!==undefined?' Expected '+money(r.expected)+'.':''),ok:'Save balance',
-    fields:r.suggestedGap>0?[{n:'log',l:'Log '+money(r.suggestedGap)+' as unlogged purchases',t:'check',v:false}]:[],
-    submit:x=>act(action,{...data,apply:true,...(x.log?{logGap:r.suggestedGap}:{})},title)})};
-  await show();return true}})}
