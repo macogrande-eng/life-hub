@@ -14,8 +14,11 @@ function banners(){const s=S.snap;return h`
  ${tab==='home'?s.warnings.map(w=>h`<div class="warn">${w}</div>`):''}`}
 function prompts(){const s=S.snap,queued=new Set(S.queue.map(q=>q.data.name||q.action));return s.prompts.map((p,i)=>queued.has(p.kind==='payday'?'payday':p.name)?'':h`<section class="card prompt"><p>${p.message}</p><div class="two">${p.kind==='payday'?h`<button class="primary" data-f="${call('payday',p.data.date,p.amount)}">Enter paycheck</button>`:h`<button class="primary" data-f="${call('yes',i)}">Yes</button><button class="secondary" data-f="${call('no',i)}">Not now</button>`}</div></section>`)}
 
-function payButtons(s){const p=s.paycheck,np=s.nextPayday,early=np&&np.daysAway<=4,unpaid=p.direct.some(b=>b.amount&&!b.paid)||(p.billsCard.amount&&!p.billsCard.paid);
+function payButtons(s){const p=s.paycheck,np=s.nextPayday,early=np&&np.daysAway<=4,unpaid=!p.hold&&(p.direct.some(b=>b.amount&&!b.paid)||(p.billsCard.amount&&!p.billsCard.paid));
  return h`${p.actual===null?h`<button class="primary" data-f="${call('payday',p.payDate,p.expected)}">Payday</button>`:h`${early?h`<button class="primary" data-f="${call('payday',np.date,np.expected)}">Next paycheck landed</button>`:''}${unpaid?h`<button class="${early?'secondary':'primary'}" data-f="${call('allPaid')}">Mark all bills paid</button>`:''}<button class="secondary" data-f="${call('fixPay')}">Fix paycheck amount</button>`}`}
+
+function billRow(p,b,name,sub){const note=p.hold&&!b.paid?(b.covered?'Paid from the last check · ':'Held · '):'';
+ return item((b.paid?'✓ ':'')+name,note+sub,money(b.amount),call('bill',name),b.paid?'paid':'')}
 
 const V={
 home(){const s=S.snap,p=s.paycheck,ef=s.emergencyFund,df=s.debtFree,hb=s.habits;return h`
@@ -33,7 +36,7 @@ paycheck(){const s=S.snap,p=s.paycheck,np=s.nextPayday;const rows=[['Expected pa
  <button class="link back" data-f="${call('go','home')}">‹ Home</button>
  ${prompts()}
  ${card('Check of '+day(p.payDate),h`<p class="amount ${p.actuallyLeft<0?'bill':'money'}">${money(p.actuallyLeft)}</p><p class="muted">left to spend${p.started!==p.payDate?' · landed early '+day(p.started):''}</p>${rows.map(r=>h`<div class="line"><span>${r[0]}</span><span>${money(r[1])}</span></div>`)}${p.notes?empty(p.notes):''}${payButtons(s)}`)}
- ${card('Pay these',h`${p.direct.map(b=>b.amount||b.paid?item((b.paid?'✓ ':'')+b.name,(b.autopay?'Autopay · ':'')+'next '+day(b.nextDue),money(b.amount),call('bill',b.name),b.paid?'paid':''):item(b.name,'Nothing from this check',money(0),''))}${item((p.billsCard.paid?'✓ ':'')+'Bills card',p.billsCard.bills.join(', '),money(p.billsCard.amount),call('bill','Bills card'),p.billsCard.paid?'paid':'')}`)}
+ ${card(p.hold?'Held for bills · '+money(p.held):'Pay these',h`${p.hold?h`<p class="muted">This stays in your account. Bills are paid from the next check.</p>`:''}${p.direct.map(b=>b.amount||b.paid||b.covered?billRow(p,b,b.name,(b.autopay?'Autopay · ':'')+'next '+day(b.nextDue)):item(b.name,'Nothing from this check',money(0),''))}${billRow(p,p.billsCard,'Bills card',p.billsCard.bills.join(', '))}`)}
  ${np?card('Next payday',h`<p>${day(np.date)} · expected ${money(np.expected)}</p>`):''}`},
 money(){const s=S.snap,r=s.recent;return h`
  <div class="two"><button class="primary" data-f="${call('bankCheck')}">Bank balance check</button><button class="secondary" data-f="${call('income')}">+ Money in</button></div>

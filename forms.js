@@ -1,6 +1,10 @@
 // Every action the app can send
 const cats=()=>S.snap.settings.categories, cardNames=()=>S.snap.debts.map(d=>d.name);
 const clean=d=>Object.fromEntries(Object.entries(d).filter(([k,v])=>v!==''));
+// The 15th check holds bill money; the second check of the month pays bills in full
+const holdsBills=date=>date===S.snap.paycheck.payDate?!!S.snap.paycheck.hold:+date.slice(8,10)<=20;
+function cardField(date){const p=S.snap.paycheck,full=date===p.payDate?p.billsCard.amount:Math.round(S.snap.bills.filter(b=>b.paidWith==='Bills card').reduce((t,b)=>t+b.amount,0)*100)/100;
+ return {n:'cardAmount',l:'Bills card statement you are paying',t:'money',v:full}}
 
 const F={
 spend(pre={}){const st=S.snap.stores||[];
@@ -16,16 +20,18 @@ spend(pre={}){const st=S.snap.stores||[];
   act('logSpending',clean(d),money(d.amount)+' at '+d.store)}})},
 income(){form({title:'Money in (not pay)',fields:[{n:'amount',l:'Amount',t:'money',req:1,big:1},{n:'from',l:'From',req:1,list:['Brittany','Refund','Side income']},{n:'for',l:'What for'},{n:'date',l:'Date',t:'date',v:iso()}],
  submit:d=>act('logIncome',clean(d),'Money in '+money(d.amount))})},
-payday(date,expected){form({title:'Payday',ok:'Log pay and mark bills paid',note:'Logs your paycheck, marks every unpaid direct bill and the bills card paid for this check.',
- fields:[{n:'amount',l:'Amount that landed (expected '+money(expected)+')',t:'money',req:1,big:1},{n:'arrived',l:'Day it landed',t:'date',v:iso()}],
- extra:[['Only log the paycheck',()=>{const v=$('#frm').elements.amount.value.replace(/[$,]/g,''),a=$('#frm').elements.arrived.value;if(!(+v>0)){$('#ferr').textContent='Enter the amount first';return}act('logPaycheck',{amount:v,date,arrived:a},'Paycheck');closeSheet()}]],
+payday(date,expected){const hold=holdsBills(date),p=S.snap.paycheck,paidAlready=date===p.payDate&&p.billsCard.paid;
+ form({title:'Payday',ok:hold?'Log pay':'Log pay and mark bills paid',note:hold?'Logs your paycheck. Bill money from this check stays in your account until the next one, so nothing is marked paid.':'Logs your paycheck and marks every unpaid direct bill (full amount) and the bills card paid.',
+ fields:[{n:'amount',l:'Amount that landed (expected '+money(expected)+')',t:'money',req:1,big:1},...(hold||paidAlready?[]:[cardField(date)]),{n:'arrived',l:'Day it landed',t:'date',v:iso()}],
+ extra:hold?[]:[['Only log the paycheck',()=>{const v=$('#frm').elements.amount.value.replace(/[$,]/g,''),a=$('#frm').elements.arrived.value;if(!(+v>0)){$('#ferr').textContent='Enter the amount first';return}act('logPaycheck',{amount:v,date,arrived:a},'Paycheck');closeSheet()}]],
  submit:d=>act('payday',clean({...d,date}),'Payday')})},
-allPaid(){confirmDo('Mark all bills paid','Marks every unpaid direct bill and the bills card paid for this check.','Mark paid',()=>act('payday',{date:S.snap.paycheck.payDate},'Bills paid'))},
+allPaid(){const p=S.snap.paycheck;form({title:'Mark all bills paid',ok:'Mark paid',note:'Marks every unpaid direct bill (full amount) and the bills card paid from this check.',fields:p.billsCard.paid?[]:[cardField(p.payDate)],submit:d=>act('payday',clean({...d,date:p.payDate}),'Bills paid')})},
 fixPay(){const p=S.snap.paycheck;form({title:'Fix paycheck amount',note:'Replaces '+money(p.actual)+' for the '+day(p.payDate)+' check.',fields:[{n:'amount',l:'Amount that landed',t:'money',req:1,big:1,v:p.actual}],submit:d=>act('logPaycheck',{amount:d.amount,date:p.payDate,...(p.started!==p.payDate?{arrived:p.started}:{})},'Paycheck')})},
 regularPay(){form({title:'Regular take-home pay',note:"Changes the expected amount on every check.",fields:[{n:'amount',l:'Amount per check',t:'money',req:1,big:1}],submit:d=>act('setRegularPay',d,'Regular pay')})},
 bill(name){const s=S.snap,p=s.paycheck,d=p.direct.find(x=>x.name===name),amt=name==='Bills card'?p.billsCard.amount:d.amount,paid=name==='Bills card'?p.billsCard.paid:d.paid;
  if(paid)return confirmDo('Undo '+name,'Mark it unpaid for this check? Any balance change is reversed.','Mark unpaid',()=>act('unmarkPaid',{name,forCheck:p.payDate},'Unpay '+name));
- form({title:'Mark '+name+' paid',ok:'Mark paid',fields:[{n:'amount',l:'Amount',t:'money',v:amt,req:1}],submit:v=>act('markPaid',{name,forCheck:p.payDate,amount:v.amount},name+' paid')})},
+ const covered=name==='Bills card'?p.billsCard.covered:d.covered;
+ form({title:p.hold?name+': paying early?':'Mark '+name+' paid',ok:'Mark paid',note:p.hold?(covered?'Already paid from the last check. ':money(amt)+' is held from this check and paid from the next one. ')+'Only record a payment here if money really left your account.':'',fields:[{n:'amount',l:p.hold?'Amount you paid':'Amount',t:'money',v:p.hold?'':amt,req:1}],submit:v=>act('markPaid',{name,forCheck:p.payDate,amount:v.amount},name+' paid')})},
 editBill(name){const b=S.snap.bills.find(x=>x.name===name)||{paidWith:'Bills card',category:''},isNew=!name;
  form({title:isNew?'Add bill':'Change '+name,fields:[{n:'name',l:'Name',req:1,v:b.name},{n:'amount',l:'Monthly amount',t:'money',req:1,v:b.amount},{n:'dueDay',l:'Due day of month',t:'number',req:1,v:b.dueDay},
   {n:'paidWith',l:'Paid with',t:'chips',o:['Direct','Bills card'],v:b.paidWith},{n:'category',l:'Category',v:b.category},{n:'autopay',l:'Autopay',t:'check',v:b.autopay},
