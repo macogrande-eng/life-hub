@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;background:#0E1116;color:#E8ECF1;font:14px/1.4 Inter,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(90px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:flex-end;padding:20px 16px 8px}
+h1{font-size:24px;margin:0}h2{font-size:15px;margin:0}p{margin:4px 0}small,.muted,legend{color:#9AA4B2;font-size:12px}.muted{font-size:13px}
+main{display:flex;flex-direction:column;gap:14px;padding:8px 16px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}button:disabled{cursor:default;opacity:1}
+.card{background:#1A1F26;border:1px solid #252C35;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;text-align:left;color:inherit}
+.hero{border-radius:18px}.prompt{border-color:#4DA3FF}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.amount{font-size:38px;font-weight:700;margin:0}.amount.small{font-size:24px}
+.money{color:#3DDC97}.bill{color:#FF5C8A}.debt{color:#F5B841}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stack{display:flex;flex-direction:column;gap:10px}
+.primary,.secondary,.danger{padding:12px 14px;border-radius:14px;font-weight:600;border:1px solid #2B333D;background:#1A1F26}
+.primary{background:#3DDC97;border-color:#3DDC97;color:#0B1F17}.primary:disabled{opacity:.5}.secondary{background:#232A33}.danger{background:#2A1820;color:#FF8FAE}
+.link{background:none;border:0;color:#3DDC97;font-weight:600;font-size:13px;padding:0 4px}.back{align-self:flex-start}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:none;border:0;border-radius:10px;padding:8px 10px;width:100%}
+.item span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.item b{white-space:nowrap}.item.due{background:#2A1820}.item.due small{color:#FF8FAE}.item.paid{opacity:.6}
+.line{display:flex;justify-content:space-between;gap:10px;padding:4px 0}.line.col{flex-direction:column;gap:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.tag{font-size:12px;padding:5px 9px;border-radius:999px;background:#232A33}.tag.green{background:#1C3A30;color:#3DDC97;font-weight:600}
+.pill{border:1px solid #3A4350;background:none;border-radius:999px;padding:8px 14px}.pill.on{background:#8B7CF6;border-color:#8B7CF6;color:#0E1116;font-weight:600}
+.bar{height:10px;border-radius:5px;background:#2E3640;overflow:hidden}.bar div{height:100%;background:#3DDC97}.bar .p{background:#FF5C8A}
+.warn,.info{padding:10px 12px;border-radius:12px;background:#2A1820;color:#FFC2D2}.info{background:#17283B;color:#BBDCFF}
+nav{position:fixed;bottom:0;left:0;right:0;margin:auto;max-width:560px;display:grid;grid-template-columns:repeat(5,1fr);background:#12161C;border-top:1px solid #222932;padding:4px 4px calc(10px + env(safe-area-inset-bottom))}
+nav[hidden],[hidden]{display:none}nav button{background:none;border:0;color:#9AA4B2;font-size:12px}nav button.on{color:#3DDC97;font-weight:700}
+#sheet{display:none}#sheet.open{display:flex;position:fixed;inset:0;background:#000a;align-items:flex-end;justify-content:center;z-index:2}
+.panel{background:#1A1F26;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+form{display:flex;flex-direction:column;gap:12px}label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+input:not([type=checkbox]):not([type=radio]),select{background:#0E1116;border:1px solid #3A4350;border-radius:12px;padding:12px;width:100%;font-size:16px;color-scheme:dark}
+input.big{font-size:30px!important;font-weight:700}
+fieldset{border:0;padding:0;margin:0}.chip{display:block;position:relative}.chip input{position:absolute;opacity:0}.chip span{display:block;border:1px solid #3A4350;border-radius:999px;padding:10px 14px}.chip input:checked+span{background:#3DDC97;border-color:#3DDC97;color:#0B1F17;font-weight:600}.chip input:focus-visible+span{outline:2px solid #fff}
+.check{flex-direction:row;align-items:center;gap:10px;min-height:44px}.check input{width:20px;height:20px}
+.err{color:#FF8FAE;margin:0}
+#toast{position:fixed;left:16px;right:16px;bottom:96px;max-width:528px;margin:auto;background:#E8ECF1;color:#0E1116;padding:12px 14px;border-radius:12px;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}#toast.show{opacity:1}#toast.bad{background:#FF5C8A}
