@@ -33,3 +33,5 @@ fieldset{border:0;padding:0;margin:0}.chip{display:block;position:relative}.chip
 .msg{white-space:pre-wrap;padding:10px 12px;border-radius:12px;margin:8px 0;background:#232A34;max-width:88%}.msg.user{margin-left:auto;background:#1F4A38}.prop{border:1px solid #3DDC97;border-radius:12px;padding:12px;margin:8px 0;display:grid;gap:6px}.chatbar{display:flex;gap:8px;margin:0 0 8px}.chatbar input{flex:1;min-width:0}.chatbar .primary{width:auto}
 .linkbtn{display:block;text-align:center;text-decoration:none}button.card{width:100%}
 #toast{position:fixed;left:16px;right:16px;bottom:96px;max-width:528px;margin:auto;background:#E8ECF1;color:#0E1116;padding:12px 14px;border-radius:12px;white-space:pre-line;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3}#toast.show{opacity:1}#toast.bad{background:#FF5C8A}
+
+.qr{background:#fff;border-radius:12px;max-width:300px;margin:12px auto}.qr svg{display:block;width:100%;height:auto}

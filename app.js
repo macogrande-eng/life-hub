@@ -58,7 +58,7 @@ settings(){const s=S.snap.settings,m=S.snap.money,t=(l,sub,f)=>item(l,sub,'›',
  <button class="link back" data-f="${call('go','home')}">‹ Home</button>
  ${m?card('Money',[t('Reset starting balances','Re-enter every balance',call('setup'))]):''}
  ${card('Lists',[t('Spending categories',s.categories.join(', '),call('list','categories','Categories')),t('Habits',s.habits.join(', '),call('list','habits','Habits'))])}
- ${card('This device',[t('Refresh now','Data as of '+S.snap.asOf.replace('T',' '),call('reload')),t('Health history key',S.health?'Saved':'Not set',call('healthKey')),t('Disconnect this device','Removes the token and saved data',call('logout'))])}`}
+ ${card('This device',[t('Add my phone','Shows a code to scan',call('addPhone')),t('Refresh now','Data as of '+S.snap.asOf.replace('T',' '),call('reload')),t('Health history key',S.health?'Saved':'Not set',call('healthKey')),t('Disconnect this device','Removes the token and saved data',call('logout'))])}`}
 };
 function feedCard(s){const f=s.feed;if(!f)return'';const ready=f.plaidReady||f.simplefinReady;
  if(!ready)return card('Bank check (optional)',empty('Off. Everything works by hand. Plaid or SimpleFIN keys can be added in the script settings.'));
@@ -98,6 +98,9 @@ send(){flush()},
 retry(i){const f=S.failed.splice(i,1)[0];act(f.action,f.data,f.label)},
 discard(i){S.failed.splice(i,1);save();render()},
 reload(){refresh(true)},
+addPhone(){const q=qrcode(0,'M');q.addData(setupLink());q.make();
+ openSheet('Add my phone',h`<p class="muted">Point your phone camera at this code. It signs the phone in to your Life Hub, so don't screenshot or share it.</p><div class="qr">${new Raw(q.createSvgTag({cellSize:4,margin:16,scalable:true}))}</div><button class="secondary" data-f="${call('copyLink')}">Copy setup link</button><p class="muted">iPhone: after adding the app to your home screen, paste this link into it if it asks.</p>`)},
+copyLink(){navigator.clipboard.writeText(setupLink()).then(()=>toast('Link copied'),()=>toast("Couldn't copy the link",true))},
 logout(){confirmDo('Disconnect','Unsent updates on this device are lost.','Disconnect',()=>{['token','health','snap','queue','failed'].forEach(k=>store.set(k,null));location.reload()})}
 };
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target.id==='sheet')return closeSheet();
@@ -113,6 +116,7 @@ function render(){const m=$('#main');if(!m)return;
  if(!S.snap){m.innerHTML=h`${S.error?h`<div class="warn">${S.error}</div><button class="primary" data-f="${call('reload')}">Try again</button><button class="secondary" data-f="${call('logout')}">Use a different token</button>`:h`<p class="muted">Loading your Life Hub…</p>`}`;return}
  m.innerHTML=h`${banners()}${V[tab]()}`;
  $('#nav').innerHTML=TABS.map(t=>h`<button class="${tab===t[0]?'on':''}" data-f="${call('go',t[0])}">${t[1]}</button>`).join('')}
+const setupLink=()=>location.origin+location.pathname+'#t='+encodeURIComponent(S.token)+(S.health?'&h='+encodeURIComponent(S.health):'');
 function connect(text){const m=String(text).trim(),t=(m.match(/[#&]t=([^&]+)/)||[])[1]||m,hk=(m.match(/[#&]h=([^&]+)/)||[])[1];
  if(!t)return;S.token=decodeURIComponent(t);store.set('token',S.token);if(hk){S.health=decodeURIComponent(hk);store.set('health',S.health)}S.error='';render();refresh(true)}
 
