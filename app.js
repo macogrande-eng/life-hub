@@ -20,6 +20,12 @@ const moveRows=(m,n)=>m.moves.length?m.moves.slice(0,n).map(x=>item(x.to==='buy'
 const due=(s,n)=>(s.debtDue||[]).find(x=>x.name===n);
 const dueText=x=>money(x.amount)+(x.days<0?' was due ':' due ')+day(x.next);
 const apptRow=x=>item(x.item,[x.date?day(x.date):'No date',x.time,x.category==='Reminder'?'':x.category,x.date&&!x.onCalendar?'NOT on calendar':''].filter(Boolean).join(' · '),'›',call('appt',x.row),x.date&&x.date<iso()?'due':'');
+const TX={items:null,busy:false,errors:[]};
+function txCard(s){const f=s.feed;if(!f||!f.simplefinReady)return'';const m=s.money;
+ const label=p=>p==='buy'?'Purchase':p.startsWith('in:')?(p==='in:Paycheck'?'Paycheck':'Money in'):p.startsWith('bill:')?'Bill: '+p.slice(5):placeName(p);
+ return card('New from your bank',h`${TX.items?(TX.items.length?TX.items.map(x=>item(x.desc,day(x.date)+' · '+label(x.from)+' → '+label(x.to)+(x.logged?' · may already be recorded':''),money(x.amount),call('txOpen',x.k))):empty('Nothing waiting.')):empty('Check what posted in the last 14 days. Recording here never changes a balance.')}
+ ${TX.errors.map(e=>h`<div class="warn">${e}</div>`)}
+ <button class="secondary" ${TX.busy?'disabled':''} data-f="${call('txCheck')}">${TX.busy?'Checking…':'Check for new transactions'}</button>`)}
 const V={
 chat(){const s=S.snap;if(!s.money||!s.money.on)return startCard(s.money);
  if(!s.chat||!s.chat.ready)return card('Chat is off',empty('Add GEMINI_API_KEY in the script settings, then refresh.'));
@@ -32,13 +38,15 @@ home(){const s=S.snap,m=s.money,hb=s.habits,on=m&&m.on;return h`
  ${on?h`<button class="card hero" data-f="${call('setBal','acct:Checking')}"><span class="muted">Left to spend (checking)</span><span class="amount ${m.checking.balance<0?'bill':'money'}">${money(m.checking.balance)}</span><span class="link">Tap to correct</span></button>
  <div class="two"><button class="card" data-f="${call('setBal','acct:Savings')}"><span class="muted">Bill money (savings)</span><span class="amount small">${money(m.savings.balance)}</span></button><button class="card" data-f="${call('setBal','acct:Cash App')}"><span class="muted">Cash App balance</span><span class="amount small">${money(m.cash.balance)}</span></button></div>
  <button class="primary" data-f="${call('move')}">Move money</button>
- <div class="two"><button class="secondary" data-f="${call('spend')}">+ Purchase</button><button class="secondary" data-f="${call('add')}">+ Add other</button></div>
+ <div class="two"><button class="secondary" data-f="${call('spend')}">+ Purchase</button><button class="secondary" data-f="${call('scan')}">Scan receipt</button></div>
+ <button class="secondary" data-f="${call('add')}">+ Add other</button>
  ${card('Bills',h`<p class="muted">${m.unpaidTotal?money(m.unpaidTotal)+' not paid yet':'All paid'}</p>${billRows(m)}`)}
  ${(s.debtDue||[]).some(x=>x.days<=14)?card('Debt payments coming',s.debtDue.filter(x=>x.days<=14).map(x=>item(x.name,dueText(x),money(x.amount),call('debt',x.name),x.days<=2?'due':''))):''}
  ${card('What I owe',h`<p><span class="amount small debt">${money(m.owedTotal)}</span></p>`,['See all',call('go','money')])}`:h`${startCard(m)}<button class="secondary" data-f="${call('add')}">+ Add other</button>`}
  ${card("Today's habits",hb.list.length?h`<div class="chips">${hb.list.map(x=>h`<button class="pill ${x.days.includes(hb.today)?'on':''}" aria-pressed="${x.days.includes(hb.today)}" data-f="${call('habit',x.name)}">${x.name} · ${x.count} this week</button>`)}</div>`:empty('No habits set. Add them in Settings.'))}`},
 money(){const s=S.snap,m=s.money;if(!m||!m.on)return startCard(m);return h`
  <button class="primary" data-f="${call('move')}">Move money</button>
+ ${txCard(s)}
  ${card('Recent moves',moveRows(m,30))}
  ${card('What I owe · '+money(m.owedTotal),m.owes.map(d=>item(d.name,due(s,d.name)?dueText(due(s,d.name)):'Tap to pay or correct',money(d.balance),call('debt',d.name))),['Add',call('addDebt')])}
  ${card('Bills this round',billRows(m))}
@@ -52,14 +60,14 @@ lists(){const r=S.snap.appointments.filter(x=>x.category==='Reminder'||!x.date),
  <div class="two"><button class="primary" data-f="${call('reminder')}">+ Reminder</button><button class="secondary" data-f="${call('note')}">+ Note</button></div>
  ${card('Reminders',r.length?r.map(apptRow):empty('No reminders.'))}
  ${card('Notes',n.length?n.map(x=>item(x.item,'','›',call('noteItem',x.row))):empty('No notes.'))}`},
-health(){const d=S.healthData;if(S.health&&!d&&!S.healthLoading)loadHealth();return h`
+health(){const d=S.healthData;if(!d&&!S.healthLoading&&!S.healthError)loadHealth();return h`
  <div class="two"><button class="primary" data-f="${call('health')}">+ Log entry</button><button class="secondary" data-f="${call('profile')}">Edit profile</button></div>
- ${S.health?(d?healthView(d):card('History',empty(S.healthError||'Loading…'),['Change key',call('healthKey')])):card('History',empty('New entries save to your sheet. To read them here, add your health link once.'),['Add link',call('healthKey')])}`},
+ ${d?healthView(d):card('History',empty(S.healthError||'Loading…'),S.healthError?['Try again',call('go','health')]:undefined)}`},
 settings(){const s=S.snap.settings,m=S.snap.money,t=(l,sub,f)=>item(l,sub,'›',f);return h`
  <button class="link back" data-f="${call('go','home')}">‹ Home</button>
  ${m?card('Money',[t('Reset starting balances','Re-enter every balance',call('setup'))]):''}
  ${card('Lists',[t('Spending categories',s.categories.join(', '),call('list','categories','Categories')),t('Habits',s.habits.join(', '),call('list','habits','Habits'))])}
- ${card('This device',[t('Add my phone','Shows a code to scan',call('addPhone')),t('Refresh now','Data as of '+S.snap.asOf.replace('T',' '),call('reload')),t('Health history key',S.health?'Saved':'Not set',call('healthKey')),t('Disconnect this device','Removes the token and saved data',call('logout'))])}`}
+ ${card('This device',[t('Add my phone','Shows a code to scan',call('addPhone')),t('Refresh now','Data as of '+S.snap.asOf.replace('T',' '),call('reload')),t('Disconnect this device','Removes the token and saved data',call('logout'))])}`}
 };
 function feedCard(s){const f=s.feed;if(!f)return'';const ready=f.plaidReady||f.simplefinReady;
  if(!ready)return card('Bank check (optional)',empty('Off. Everything works by hand. Plaid or SimpleFIN keys can be added in the script settings.'));
@@ -74,8 +82,7 @@ function healthView(d){return h`
  ${card('Profile',d.profile.length?d.profile.map(p=>h`<div class="line col"><small>${p.field}</small><span>${p.value}</span>${p.notes?h`<small>${p.notes}</small>`:''}</div>`):empty('Empty.'))}
  ${card('Medical appointments',d.appointments.length?d.appointments.map(a=>h`<div class="line col"><span>${a.item}</span><small>${day(a.date)} ${a.time}</small></div>`):empty('None.'))}
  ${card('Last 30 days',d.log.length?d.log.map(l=>h`<div class="line col"><span>${l.item}${l.value!==''?': '+l.value:''}</span><small>${day(l.date)} · ${l.type}${l.notes?' · '+l.notes:''}</small></div>`):empty('Nothing logged.'))}`}
-async function loadHealth(){S.healthLoading=true;S.healthError='';try{const j=await http(API+'?health='+encodeURIComponent(S.health));if(j.ok)S.healthData=j.data;else S.healthError=j.error}catch(e){S.healthError="Couldn't load. Try again when online."}S.healthLoading=false;if(S.healthData||S.healthError){if(tab==='health')$('#main').innerHTML=banners()+(S.healthData?V.health():card('History',empty(S.healthError),['Change key',call('healthKey')]))}}
-
+async function loadHealth(){S.healthLoading=true;S.healthError='';try{S.healthData=await ask('healthView',{})}catch(e){S.healthError=navigator.onLine?e.message:"Couldn't load. Try again when online."}S.healthLoading=false;if(tab==='health')render()}
 const C={log:[],draft:'',busy:false};
 async function chatSend(){const text=C.draft.trim();if(!text||C.busy)return;if(!navigator.onLine)return toast('Chat needs a connection',true);
  if(S.queue.length)return toast('Wait for pending updates to send first',true);
@@ -96,7 +103,7 @@ chatSave(i,j){const p=C.log[i].proposals[j];if(p.state)return;p.state='Sent to s
 chatDrop(i,j){C.log[i].proposals[j].state='Cancelled';render()},
 chatClear(){C.log=[];render()},
 go(t){tab=t;if(t==='health'){S.healthData=null;S.healthError=''}render();scrollTo(0,0)},
-add(){openSheet('Add',h`<div class="stack">${[['income','Money in'],['appt','Appointment'],['reminder','Reminder'],['note','Note'],['health','Health entry'],['coming','Incoming expense']].map(x=>h`<button class="secondary" data-f="${x[0]==='appt'?call('appt',0):call(x[0])}">${x[1]}</button>`)}</div>`)},
+add(){openSheet('Add',h`<div class="stack">${[['income','Money in'],['appt','Appointment'],['reminder','Reminder'],['note','Note'],['health','Health entry'],['coming','Incoming expense'],['scan','Scan receipt']].map(x=>h`<button class="secondary" data-f="${x[0]==='appt'?call('appt',0):call(x[0])}">${x[1]}</button>`)}</div>`)},
 habit(name){if(S.queue.some(q=>q.action==='checkHabit'&&q.data.habit===name))return;act('checkHabit',{habit:name,date:iso()},name)},
 send(){flush()},
 retry(i){const f=S.failed.splice(i,1)[0];act(f.action,f.data,f.label)},
