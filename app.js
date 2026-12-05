@@ -1,6 +1,6 @@
 // Screens
-const TABS=[['home','Home'],['chat','Chat'],['money','Money'],['calendar','Calendar'],['health','Health'],['lists','Lists']];
-let tab='home';
+const TABS=[['home','Home'],['money','Money'],['calendar','Calendar'],['health','Health'],['lists','Lists']];
+let tab='home',chatOpen=false;
 const card=(title,body,action)=>h`<section class="card"><div class="row"><h2>${title}</h2>${action?h`<button class="link" data-f="${action[1]}">${action[0]}</button>`:''}</div>${body}</section>`;
 const empty=t=>h`<p class="muted">${t}</p>`;
 const bar=(pct,cls,label)=>h`<div class="bar" role="img" aria-label="${label}"><div class="${cls}" style="width:${Math.max(2,Math.min(100,pct||0))}%"></div></div>`;
@@ -19,6 +19,7 @@ const moveRows=(m,n)=>m.moves.length?m.moves.slice(0,n).map(x=>item(x.to==='buy'
 
 const due=(s,n)=>(s.debtDue||[]).find(x=>x.name===n);
 const dueText=x=>money(x.amount)+(x.days<0?' was due ':' due ')+day(x.next);
+const apptRow=x=>item(x.item,[x.date?day(x.date):'No date',x.time,x.category==='Reminder'?'':x.category,x.date&&!x.onCalendar?'NOT on calendar':''].filter(Boolean).join(' · '),'›',call('appt',x.row),x.date&&x.date<iso()?'due':'');
 const V={
 chat(){const s=S.snap;if(!s.money||!s.money.on)return startCard(s.money);
  if(!s.chat||!s.chat.ready)return card('Chat is off',empty('Add GEMINI_API_KEY in the script settings, then refresh.'));
@@ -42,15 +43,15 @@ money(){const s=S.snap,m=s.money;if(!m||!m.on)return startCard(m);return h`
  ${card('What I owe · '+money(m.owedTotal),m.owes.map(d=>item(d.name,due(s,d.name)?dueText(due(s,d.name)):'Tap to pay or correct',money(d.balance),call('debt',d.name))),['Add',call('addDebt')])}
  ${card('Bills this round',billRows(m))}
  ${card('Bill list · '+money(s.monthlyBills)+' a month',s.bills.map(b=>item(b.name,'Day '+b.dueDay+' · '+b.paidWith+(b.autopay?' · autopay':''),money(b.amount),call('editBill',b.name))),['Add',call('editBill','')])}
- ${card('Coming costs',s.comingCosts.length?s.comingCosts.map(c=>item(c.name,'Due '+day(c.due),money(c.amount),call('comingItem',c.name))):empty('None.'),['Add',call('coming')])}
+ ${card('Incoming expenses',s.comingCosts.length?s.comingCosts.map(c=>item(c.name,'Due '+day(c.due),money(c.amount),call('comingItem',c.name))):empty('None.'),['Add',call('coming')])}
  ${feedCard(s)}`},
-calendar(){const a=S.snap.appointments,row=x=>item(x.item,[x.date?day(x.date):'',x.time,x.category,x.date&&!x.onCalendar?'NOT on calendar':''].filter(Boolean).join(' · '),'›',call('appt',x.row),x.date&&x.date<iso()?'due':'');return h`
- <button class="primary" data-f="${call('appt',0)}">+ Appointment or to-do</button>
- ${card('Scheduled',a.some(x=>x.date)?a.filter(x=>x.date).map(row):empty('Nothing scheduled.'))}
- ${card('To-do',a.some(x=>!x.date)?a.filter(x=>!x.date).map(row):empty('Nothing waiting.'))}`},
-lists(){const n=S.snap.needs,row=x=>item(x.item,[x.for,x.status==='Planned'?'Saving for it':''].filter(Boolean).join(' · '),x.cost==null?'›':money(x.cost),call('needItem',x.row));return h`
- <button class="primary" data-f="${call('need')}">+ Add to list</button>
- ${['Need','Want'].map(k=>card(k+'s',n.some(x=>x.kind===k)?n.filter(x=>x.kind===k).map(row):empty('Nothing here.')))}`},
+calendar(){const a=S.snap.appointments.filter(x=>x.date);return h`
+ <button class="primary" data-f="${call('appt',0)}">+ Appointment</button>
+ ${card('Scheduled',a.length?a.map(apptRow):empty('Nothing scheduled.'))}`},
+lists(){const r=S.snap.appointments.filter(x=>x.category==='Reminder'||!x.date),n=S.snap.needs;return h`
+ <div class="two"><button class="primary" data-f="${call('reminder')}">+ Reminder</button><button class="secondary" data-f="${call('note')}">+ Note</button></div>
+ ${card('Reminders',r.length?r.map(apptRow):empty('No reminders.'))}
+ ${card('Notes',n.length?n.map(x=>item(x.item,'','›',call('noteItem',x.row))):empty('No notes.'))}`},
 health(){const d=S.healthData;if(S.health&&!d&&!S.healthLoading)loadHealth();return h`
  <div class="two"><button class="primary" data-f="${call('health')}">+ Log entry</button><button class="secondary" data-f="${call('profile')}">Edit profile</button></div>
  ${S.health?(d?healthView(d):card('History',empty(S.healthError||'Loading…'),['Change key',call('healthKey')])):card('History',empty('New entries save to your sheet. To read them here, add your health link once.'),['Add link',call('healthKey')])}`},
@@ -81,10 +82,13 @@ async function chatSend(){const text=C.draft.trim();if(!text||C.busy)return;if(!
  const history=C.log.map(x=>({role:x.role,text:x.text+(x.proposals||[]).map(p=>' ['+p.text+(p.state?': '+p.state:'')+']').join('')}));
  C.log.push({role:'user',text});C.draft='';C.busy=true;render();
  try{const r=await ask('chat',{text,history});C.log.push({role:'bot',text:r.reply,proposals:r.proposals})}catch(e){C.log.push({role:'bot',text:e.message||'No connection. Try again.'});C.draft=text}
- C.busy=false;render();window.scrollTo(0,document.body.scrollHeight)}
+ C.busy=false;render();chatBottom()}
 document.addEventListener('input',e=>{if(e.target.id==='chatin')C.draft=e.target.value});
 document.addEventListener('submit',e=>{if(e.target.id==='chatf'){e.preventDefault();chatSend()}});
+const chatBottom=()=>{const w=$('#chatwin');w.scrollTop=w.scrollHeight};
 const nav={
+chatShow(){chatOpen=true;render();chatBottom()},
+chatHide(){chatOpen=false;render()},
 chatSave(i,j){const p=C.log[i].proposals[j];if(p.state)return;p.state='Sent to save';
  // older cards were worked out from older balances
  C.log.forEach(x=>(x.proposals||[]).forEach(q=>{if(!q.state&&q.action==='setBalance'&&p.action==='move')q.state='Expired: ask again'}));
@@ -92,7 +96,7 @@ chatSave(i,j){const p=C.log[i].proposals[j];if(p.state)return;p.state='Sent to s
 chatDrop(i,j){C.log[i].proposals[j].state='Cancelled';render()},
 chatClear(){C.log=[];render()},
 go(t){tab=t;if(t==='health'){S.healthData=null;S.healthError=''}render();scrollTo(0,0)},
-add(){openSheet('Add',h`<div class="stack">${[['income','Money in'],['appt','Appointment or to-do'],['need','Need or want'],['health','Health entry'],['coming','Coming cost']].map(x=>h`<button class="secondary" data-f="${x[0]==='appt'?call('appt',0):call(x[0])}">${x[1]}</button>`)}</div>`)},
+add(){openSheet('Add',h`<div class="stack">${[['income','Money in'],['appt','Appointment'],['reminder','Reminder'],['note','Note'],['health','Health entry'],['coming','Incoming expense']].map(x=>h`<button class="secondary" data-f="${x[0]==='appt'?call('appt',0):call(x[0])}">${x[1]}</button>`)}</div>`)},
 habit(name){if(S.queue.some(q=>q.action==='checkHabit'&&q.data.habit===name))return;act('checkHabit',{habit:name,date:iso()},name)},
 send(){flush()},
 retry(i){const f=S.failed.splice(i,1)[0];act(f.action,f.data,f.label)},
@@ -112,6 +116,10 @@ function setupScreen(){return h`<section class="card"><h2>Connect this device</h
 function render(){const m=$('#main');if(!m)return;
  $('#date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+(S.loading?' · updating…':'');
  $('#nav').hidden=$('#gear').hidden=!S.token;
+ if(!S.token||!S.snap)chatOpen=false;
+ $('#fab').hidden=!S.token||!S.snap||chatOpen;
+ const w=$('#chatwin');w.hidden=!chatOpen;
+ w.innerHTML=chatOpen?h`<button class="link back" data-f="${call('chatHide')}">‹ Close chat</button>${banners()}${V.chat()}`:'';
  if(!S.token){m.innerHTML=setupScreen();$('#setup').onsubmit=e=>{e.preventDefault();connect($('#tk').value)};return}
  if(!S.snap){m.innerHTML=h`${S.error?h`<div class="warn">${S.error}</div><button class="primary" data-f="${call('reload')}">Try again</button><button class="secondary" data-f="${call('logout')}">Use a different token</button>`:h`<p class="muted">Loading your Life Hub…</p>`}`;return}
  m.innerHTML=h`${banners()}${V[tab]()}`;
