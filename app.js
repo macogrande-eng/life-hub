@@ -66,7 +66,7 @@ function feedCard(s){const f=s.feed;if(!f)return'';const ready=f.plaidReady||f.s
  return card('Bank check (optional)',h`
  ${f.accounts.map(a=>item(a.name+(a.mask?' ·'+a.mask:''),a.source+' · '+(a.place?'matched to '+a.place.slice(a.place.indexOf(':')+1):'tap to match'),money(a.balance),call('feedAccount',a.key)))}
  ${f.errors.map(e=>h`<div class="warn">${e}</div>`)}
- ${f.at?empty('Read '+f.at+'. Nothing changes until you tap Use.'):''}
+ ${f.at?empty('Read '+f.at+'. Matched accounts update daily around 6 AM.'):''}
  <button class="secondary" data-f="${call('feedRefresh')}">Check bank balances</button>
  ${f.plaidReady?h`<button class="secondary" data-f="${call('feedConnect')}">Connect a bank with Plaid (${f.plaidConnections} of 10 used)</button>`:''}
  ${f.pending?h`<button class="primary" data-f="${call('feedFinish')}">Finish Plaid connection</button>`:''}`)}
