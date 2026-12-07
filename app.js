@@ -7,10 +7,12 @@ const bar=(pct,cls,label)=>h`<div class="bar" role="img" aria-label="${label}"><
 const item=(main,sub,right,f,cls)=>h`<button class="item ${cls||''}" ${f?new Raw('data-f="'+esc(f)+'"'):new Raw('disabled')}><span>${main}<small>${sub}</small></span><b>${right}</b></button>`;
 const call=(...a)=>JSON.stringify(a);
 
-function banners(){const s=S.snap,m=s.money||{};const warn=(m.on?m.warnings:[]).concat((s.warnings||[]).filter(w=>/daily job/i.test(w)));return h`
+function bankAge(f){const t=f&&f.accounts?Math.max(0,...f.accounts.filter(a=>a.place&&a.asOf).map(a=>a.asOf)):0;if(!t)return null;const d=new Date(t*1000);return{text:d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),stale:Date.now()-d.getTime()>2*864e5}}
+function banners(){const s=S.snap,m=s.money||{},ba=bankAge(s.feed);const warn=(m.on?m.warnings:[]).concat((s.warnings||[]).filter(w=>/daily job/i.test(w)));return h`
  ${S.error?h`<div class="warn">${S.error}</div>`:''}
  ${S.queue.length?h`<div class="info">${S.queue.length} pending: ${S.queue.map(q=>q.label).join(', ')}. Totals below don't include ${S.queue.length>1?'them':'it'} yet. <button class="link" data-f="${call('send')}">Send now</button></div>`:''}
  ${S.failed.map((f,i)=>h`<div class="warn"><b>${f.label} did not save cleanly.</b> ${f.why}<br><button class="link" data-f="${call('retry',i)}">Resend</button> <button class="link" data-f="${call('discard',i)}">Dismiss</button></div>`)}
+ ${tab==='home'&&ba&&ba.stale?h`<div class="warn">The bank has not updated since ${ba.text}, so balances here may be behind. Check your bank app, and tap Money, then Check bank balances.</div>`:''}
  ${tab==='home'?warn.map(w=>h`<div class="warn">${w}</div>`):''}`}
 
 function startCard(m){return m?card('Set your starting balances',h`<p class="muted">Enter what each account holds today. After that, every move updates them.</p><button class="primary" data-f="${call('setup')}">Start</button>`):card('Update needed',empty('The sheet script needs the new version before money screens work.'))}
@@ -74,7 +76,7 @@ function feedCard(s){const f=s.feed;if(!f)return'';const ready=f.plaidReady||f.s
  return card('Bank check (optional)',h`
  ${f.accounts.map(a=>item(a.name+(a.mask?' ·'+a.mask:''),a.source+' · '+(a.place?'matched to '+a.place.slice(a.place.indexOf(':')+1):'tap to match'),money(a.balance),call('feedAccount',a.key)))}
  ${f.errors.map(e=>h`<div class="warn">${e}</div>`)}
- ${f.at?empty('Read '+f.at+'. Matched accounts update daily around 6 AM.'):''}
+ ${f.at?empty('Read '+f.at+'. Matched accounts update daily around 6 AM.'+(bankAge(f)?' Bank data as of '+bankAge(f).text+'.':'')):''}
  <button class="secondary" data-f="${call('feedRefresh')}">Check bank balances</button>
  ${f.plaidReady?h`<button class="secondary" data-f="${call('feedConnect')}">Connect a bank with Plaid (${f.plaidConnections} of 10 used)</button>`:''}
  ${f.pending?h`<button class="primary" data-f="${call('feedFinish')}">Finish Plaid connection</button>`:''}`)}
