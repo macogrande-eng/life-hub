@@ -16,7 +16,7 @@ const save=()=>{store.set('queue',S.queue);store.set('failed',S.failed);store.se
 // The server ignores a repeated id for only 10 minutes
 const SAFE_RETRY_MS=9*60*1000;
 
-async function http(url,opt){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+async function http(url,opt,ms=30000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(url,{...opt,signal:c.signal,redirect:'follow'});return await r.json()}finally{clearTimeout(t)}}
 async function refresh(fresh){if(!S.token||S.loading)return;S.loading=true;render();
  const ver=S.ver;
@@ -24,7 +24,7 @@ async function refresh(fresh){if(!S.token||S.loading)return;S.loading=true;rende
   if(!j.ok)S.error=j.error;else if(ver===S.ver){S.snap=j.data;S.error='';save()}}
  catch(e){S.error=navigator.onLine?"Couldn't reach Life Hub. Showing your last saved data.":'Offline. Showing your last saved data.'}
  S.loading=false;render()}
-const post=item=>http(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,action:item.action,data:item.data,id:item.id})});
+const post=item=>http(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,action:item.action,data:item.data,id:item.id})},100000);
 
 // Every write goes through the queue, in order
 function act(action,data,label){S.queue.push({id:uid(),action,data,label:label||action,at:Date.now(),sentAt:null});save();render();flush()}
