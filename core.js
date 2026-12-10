@@ -24,25 +24,25 @@ async function refresh(fresh){if(!S.token||S.loading)return;S.loading=true;rende
   if(!j.ok)S.error=j.error;else if(ver===S.ver){S.snap=j.data;S.error='';save()}}
  catch(e){S.error=navigator.onLine?"Couldn't reach Life Hub. Showing your last saved data.":'Offline. Showing your last saved data.'}
  S.loading=false;render()}
-const post=item=>http(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,action:item.action,data:item.data,id:item.id})},100000);
+const post=item=>http(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.token,action:item.action,data:item.data,id:item.id,more:!!item.more})},100000);
 
 // Every write goes through the queue, in order
 function act(action,data,label){S.queue.push({id:uid(),action,data,label:label||action,at:Date.now(),sentAt:null});save();render();flush()}
 function fail(item,why){S.queue.shift();S.failed.push({...item,why});save()}
 async function flush(){
- if(S.busy||!S.token)return;S.busy=true;
- while(S.queue.length){const it=S.queue[0];
+ if(S.busy||!S.token)return;S.busy=true;let stale=false;
+ while(S.queue.length){const it=S.queue[0];it.more=S.queue.length>1;
   if(it.sentAt&&Date.now()-it.sentAt>SAFE_RETRY_MS){fail(it,'It may or may not have saved. Check your recent entries before resending.');toast('Check a pending update',true);continue}
   if(!navigator.onLine){toast('Offline: saved on this phone, will send later');break}
   it.sentAt=it.sentAt||Date.now();save();render();
   let j;try{j=await post(it)}catch(e){toast('No connection. Kept as pending.');break}
   if(!j.ok){if(/^Busy/.test(j.error)){it.sentAt=null;save();setTimeout(flush,5000);break}
    fail(it,j.error);toast(it.label+': '+j.error,true);continue}
-  S.queue.shift();S.ver++;if(j.data.snapshot)S.snap=j.data.snapshot;save();
+  S.queue.shift();S.ver++;if(j.data.snapshot){S.snap=j.data.snapshot;stale=false}save();
   const r=j.data.result;toast(typeof r==='string'?r:r&&r.message||'Saved');
-  if(!j.data.snapshot)refresh(true);
+  if(!j.data.snapshot)stale=true;
  }
- S.busy=false;render();
+ S.busy=false;render();if(stale)refresh(true);
 }
 // Read-style call with an immediate answer (balance previews)
 async function ask(action,data){const j=await post({action,data,id:uid()});if(!j.ok)throw new Error(j.error);if(j.data.snapshot){S.snap=j.data.snapshot;save()}return j.data.result}

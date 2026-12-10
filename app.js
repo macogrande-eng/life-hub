@@ -111,7 +111,8 @@ send(){flush()},
 retry(i){const f=S.failed.splice(i,1)[0];act(f.action,f.data,f.label)},
 discard(i){S.failed.splice(i,1);save();render()},
 reload(){refresh(true)},
-addPhone(){const q=qrcode(0,'M');q.addData(setupLink());q.make();
+async addPhone(){if(typeof qrcode==='undefined'){try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='qr.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)})}catch(e){return toast("Couldn't load the code maker",true)}}
+ const q=qrcode(0,'M');q.addData(setupLink());q.make();
  openSheet('Add my phone',h`<p class="muted">Point your phone camera at this code. It signs the phone in to your Life Hub, so don't screenshot or share it.</p><div class="qr">${new Raw(q.createSvgTag({cellSize:4,margin:16,scalable:true}))}</div><button class="secondary" data-f="${call('copyLink')}">Copy setup link</button><p class="muted">iPhone: after adding the app to your home screen, paste this link into it if it asks.</p>`)},
 copyLink(){navigator.clipboard.writeText(setupLink()).then(()=>toast('Link copied'),()=>toast("Couldn't copy the link",true))},
 logout(){confirmDo('Disconnect','Unsent updates on this device are lost.','Disconnect',()=>{['token','health','snap','queue','failed'].forEach(k=>store.set(k,null));location.reload()})}
