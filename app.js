@@ -13,7 +13,14 @@ function banners(){const s=S.snap,m=s.money||{},ba=bankAge(s.feed);const warn=(m
  ${S.queue.length?h`<div class="info">${S.queue.length} pending: ${S.queue.map(q=>q.label).join(', ')}. Totals below don't include ${S.queue.length>1?'them':'it'} yet. <button class="link" data-f="${call('send')}">Send now</button></div>`:''}
  ${S.failed.map((f,i)=>h`<div class="warn"><b>${f.label} did not save cleanly.</b> ${f.why}<br><button class="link" data-f="${call('retry',i)}">Resend</button> <button class="link" data-f="${call('discard',i)}">Dismiss</button></div>`)}
  ${tab==='home'&&ba&&ba.stale?h`<div class="warn">The bank has not updated since ${ba.text}, so balances here may be behind. Check your bank app, and tap Money, then Check bank balances.</div>`:''}
- ${tab==='home'?warn.map(w=>h`<div class="warn">${w}</div>`):''}`}
+ ${tab==='home'?warn.map(w=>h`<div class="warn">${w}</div>`):''}
+ ${tab==='home'?expiryWarn():''}`}
+// Reminders 14 days before a GitHub token stops working
+function expiryWarn(){const out=[],me=daysLeft(S.exp),b=daysLeft(s_bexp());
+ if(me!==null&&me<=14)out.push(h`<div class="warn">${me<0?'Your GitHub token has expired.':'Your GitHub token expires in '+me+' day'+(me===1?'':'s')+'.'} Make a new one, then Settings, Keys on this device. <button class="link" data-f="${call('keys')}">Update now</button></div>`);
+ if(b!==null&&b<=14)out.push(h`<div class="warn">${b<0?"Brittany's health link has expired.":"Brittany's health link expires in "+b+' day'+(b===1?'':'s')+'.'} Make her a new token and link. <button class="link" data-f="${call('shareLink')}">Make link</button></div>`);
+ return out}
+const s_bexp=()=>S.snap&&S.snap.links?S.snap.links.brittanyExp:'';
 
 function startCard(m){return m?card('Set your starting balances',h`<p class="muted">Enter what each account holds today. After that, every move updates them.</p><button class="primary" data-f="${call('setup')}">Start</button>`):card('Update needed',empty('The sheet script needs the new version before money screens work.'))}
 const billRows=m=>m.bills.length?m.bills.map(b=>item((b.paid?'✓ ':'')+b.name,b.paid?(b.paidAmount?'Paid '+money(b.paidAmount):'Paid'):('Not paid'+(b.dueDay?' · due day '+b.dueDay:'')),money(b.amount),b.paid?'':call('payBill',b.name),b.paid?'paid':(b.daysUntil!==''&&b.daysUntil<=2?'due':''))):empty('No bills yet.');
@@ -30,7 +37,7 @@ function txCard(s){const f=s.feed;if(!f||!f.simplefinReady)return'';const m=s.mo
  <button class="secondary" ${TX.busy?'disabled':''} data-f="${call('txCheck')}">${TX.busy?'Checking…':'Check for new transactions'}</button>`)}
 const V={
 chat(){const s=S.snap;if(!s.money||!s.money.on)return startCard(s.money);
- if(!s.chat||!s.chat.ready)return card('Chat is off',empty('Add GEMINI_API_KEY in the script settings, then refresh.'));
+ if(!s.chat||!s.chat.ready)return card('Chat is off',empty('Add your Gemini key in Settings, Keys on this device.'));
  return h`<section class="card"><div class="row"><h2>Chat</h2>${C.log.length?h`<button class="link" data-f="${call('chatClear')}">Clear</button>`:''}</div>
  ${C.log.length?C.log.map((x,i)=>h`<div class="msg ${x.role}">${x.text}</div>${(x.proposals||[]).map((p,j)=>h`<div class="prop"><b>${p.text}</b>${p.effect.map(e=>h`<small>${e}</small>`)}${p.state?h`<small>${p.state}</small>`:h`<div class="two"><button class="primary" data-f="${call('chatSave',i,j)}">Save</button><button class="secondary" data-f="${call('chatDrop',i,j)}">Cancel</button></div>`}</div>`)}`):empty('Try: "20 at Fry\'s", "what bills are unpaid?", "checking is 150", or "Cash App Borrow is now due Jan 15".')}
  ${C.busy?empty('Thinking…'):''}</section>
@@ -69,10 +76,11 @@ settings(){const s=S.snap.settings,m=S.snap.money,t=(l,sub,f)=>item(l,sub,'›',
  <button class="link back" data-f="${call('go','home')}">‹ Home</button>
  ${m?card('Money',[t('Reset starting balances','Re-enter every balance',call('setup'))]):''}
  ${card('Lists',[t('Spending categories',s.categories.join(', '),call('list','categories','Categories')),t('Habits',s.habits.join(', '),call('list','habits','Habits'))])}
- ${card('This device',[t('Add my phone','Shows a code to scan',call('addPhone')),t('Refresh now','Data as of '+S.snap.asOf.replace('T',' '),call('reload')),t('Disconnect this device','Removes the token and saved data',call('logout'))])}`}
+ ${card('Sharing',[t("Brittany's health link",s_bexp()?'Her token expires '+s_bexp():'Make her read-only link',call('shareLink'))])}
+ ${card('This device',[t('Keys on this device','GitHub token'+(S.exp?' (expires '+S.exp+')':'')+', Gemini, calendar',call('keys')),t('Add my phone','Shows a code to scan',call('addPhone')),t('Refresh now','Data as of '+S.snap.asOf.replace('T',' '),call('reload')),t('Disconnect this device','Removes the token and saved data',call('logout'))])}`}
 };
 function feedCard(s){const f=s.feed;if(!f)return'';const ready=f.plaidReady||f.simplefinReady;
- if(!ready)return card('Bank check (optional)',empty('Off. Everything works by hand. Plaid or SimpleFIN keys can be added in the script settings.'));
+ if(!ready)return card('Bank check (optional)',empty('Off. Everything works by hand. To turn it on, add the SimpleFIN secret to the life-hub-data repo (see README).'));
  return card('Bank check (optional)',h`
  ${f.accounts.map(a=>item(a.name+(a.mask?' ·'+a.mask:''),a.source+' · '+(a.place?'matched to '+a.place.slice(a.place.indexOf(':')+1):'tap to match'),money(a.balance),call('feedAccount',a.key)))}
  ${f.errors.map(e=>h`<div class="warn">${e}</div>`)}
@@ -115,13 +123,21 @@ async addPhone(){if(typeof qrcode==='undefined'){try{await new Promise((ok,no)=>
  const q=qrcode(0,'M');q.addData(setupLink());q.make();
  openSheet('Add my phone',h`<p class="muted">Point your phone camera at this code. It signs the phone in to your Life Hub, so don't screenshot or share it.</p><div class="qr">${new Raw(q.createSvgTag({cellSize:4,margin:16,scalable:true}))}</div><button class="secondary" data-f="${call('copyLink')}">Copy setup link</button><p class="muted">iPhone: after adding the app to your home screen, paste this link into it if it asks.</p>`)},
 copyLink(){navigator.clipboard.writeText(setupLink()).then(()=>toast('Link copied'),()=>toast("Couldn't copy the link",true))},
-logout(){confirmDo('Disconnect','Unsent updates on this device are lost.','Disconnect',()=>{['token','health','snap','queue','failed'].forEach(k=>store.set(k,null));location.reload()})}
+logout(){confirmDo('Disconnect','Unsent updates on this device are lost.','Disconnect',()=>{['token','exp','gem','calk','health','snap','queue','failed'].forEach(k=>store.set(k,null));resetWorker();location.reload()})},
+keys(){form({title:'Keys on this device',note:'Stored on this device only. Leave a box as it is to keep it.',fields:[{n:'token',l:'GitHub token (life-hub-data + brittany-share)',t:'password',v:S.token||''},{n:'exp',l:'Token expires on',t:'date',v:S.exp||''},{n:'gem',l:'Gemini API key (chat and receipts)',t:'password',v:S.gem||''},{n:'calk',l:'Calendar key',t:'password',v:S.calk||''}],
+ submit:d=>{if(!d.token)throw new Error('GitHub token is required');setKeys(d);toast('Keys saved');refresh(true)}})},
+shareLink(){form({title:"Brittany's health link",note:'Make a fine-grained token for her first: read-only, brittany-share only (see README). Paste it here. It is not saved anywhere; only its expiry date is kept for the reminder.',fields:[{n:'tk',l:'Her token',t:'password',req:1},{n:'exp',l:'Token expires on',t:'date',req:1}],ok:'Make link',
+ submit:async d=>{const link=location.origin+location.pathname.replace(/[^/]*$/,'')+'health.html#t='+encodeURIComponent(d.tk)+'&e='+d.exp;act('setShareExpiry',{exp:d.exp},"Brittany's link expiry");
+  if(typeof qrcode==='undefined')await new Promise((ok,no)=>{const s=document.createElement('script');s.src='qr.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+  const q=qrcode(0,'M');q.addData(link);q.make();S.lastShare=link;
+  setTimeout(()=>openSheet("Brittany's link",h`<p class="muted">Send her this link privately, or let her scan the code. It shows only her health page.</p><div class="qr">${new Raw(q.createSvgTag({cellSize:4,margin:16,scalable:true}))}</div><button class="secondary" data-f="${call('copyShare')}">Copy her link</button>`),50);}})},
+copyShare(){navigator.clipboard.writeText(S.lastShare||'').then(()=>toast('Link copied'),()=>toast("Couldn't copy the link",true))}
 };
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target.id==='sheet')return closeSheet();
  const b=e.target.closest('[data-f]');if(!b)return;const[fn,...a]=JSON.parse(b.dataset.f);
  if(b.closest('#sheet'))closeSheet();(nav[fn]||F[fn]).apply(F,a)});
 
-function setupScreen(){return h`<section class="card"><h2>Connect this device</h2><p class="muted">Open your setup link, or paste it (or your app token) here. It is stored on this device only.</p>
+function setupScreen(){return h`<section class="card"><h2>Connect this device</h2><p class="muted">Open your setup link, or paste it (or your GitHub token) here. It is stored on this device only.</p>
  <form id="setup"><label for="tk">Setup link or token<input id="tk" type="password" autocomplete="off" required></label><button class="primary">Connect</button></form></section>`}
 function render(){const m=$('#main');if(!m)return;
  $('#date').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})+(S.loading?' · updating…':'');
@@ -134,9 +150,11 @@ function render(){const m=$('#main');if(!m)return;
  if(!S.snap){m.innerHTML=h`${S.error?h`<div class="warn">${S.error}</div><button class="primary" data-f="${call('reload')}">Try again</button><button class="secondary" data-f="${call('logout')}">Use a different token</button>`:h`<p class="muted">Loading your Life Hub…</p>`}`;return}
  m.innerHTML=h`${banners()}${V[tab]()}`;
  $('#nav').innerHTML=TABS.map(t=>h`<button class="${tab===t[0]?'on':''}" data-f="${call('go',t[0])}">${t[1]}</button>`).join('')}
-const setupLink=()=>location.origin+location.pathname+'#t='+encodeURIComponent(S.token)+(S.health?'&h='+encodeURIComponent(S.health):'');
-function connect(text){const m=String(text).trim(),t=(m.match(/[#&]t=([^&]+)/)||[])[1]||m,hk=(m.match(/[#&]h=([^&]+)/)||[])[1];
- if(!t)return;S.token=decodeURIComponent(t);store.set('token',S.token);if(hk){S.health=decodeURIComponent(hk);store.set('health',S.health)}S.error='';render();refresh(true)}
+// Setup link: #t=<GitHub token>&e=<expiry YYYY-MM-DD>&g=<Gemini key>&k=<calendar key>. Treat it like a password.
+const setupLink=()=>location.origin+location.pathname+'#t='+encodeURIComponent(S.token)+(S.exp?'&e='+S.exp:'')+(S.gem?'&g='+encodeURIComponent(S.gem):'')+(S.calk?'&k='+encodeURIComponent(S.calk):'');
+function setKeys(d){['token','exp','gem','calk'].forEach(k=>{if(d[k]!==undefined){S[k]=d[k]||null;store.set(k,S[k])}});resetWorker()}
+function connect(text){const m=String(text).trim(),p=k=>{const x=(m.match(new RegExp('[#&]'+k+'=([^&]+)'))||[])[1];return x?decodeURIComponent(x):''},t=p('t')||(/[#&=]/.test(m)?'':m);
+ if(!t)return;setKeys({token:t,exp:p('e')||S.exp||'',gem:p('g')||S.gem||'',calk:p('k')||S.calk||''});S.error='';render();refresh(true)}
 
 // Setup link (#t=…) and home-screen shortcuts (#spend, #income, #bank)
 function route(){const x=location.hash.slice(1);if(!x)return;history.replaceState(null,'',location.pathname);

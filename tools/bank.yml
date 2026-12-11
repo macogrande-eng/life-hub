@@ -1,0 +1,48 @@
+# Copy of the workflow that lives in the private life-hub-data repo at .github/workflows/bank.yml
+# Daily around 6 AM Arizona time, and when the app's "Check bank balances" button is tapped.
+name: bank
+on:
+  schedule:
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: life-hub-data-writer
+  cancel-in-progress: false
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: data
+      - uses: actions/checkout@v4
+        with:
+          repository: macogrande-eng/life-hub
+          ref: ${{ vars.ENGINE_REF || 'main' }}
+          path: engine
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run daily job and save
+        env:
+          SIMPLEFIN_ACCESS_URL: ${{ secrets.SIMPLEFIN_ACCESS_URL }}
+          CAL_API: ${{ secrets.CAL_API }}
+          CAL_KEY: ${{ secrets.CAL_KEY }}
+          TZ: America/Phoenix
+        run: |
+          cd data
+          git config user.name "life-hub-bot"
+          git config user.email "life-hub-bot@users.noreply.github.com"
+          for try in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            node ../engine/tools/daily.js .
+            git add data
+            git diff --cached --quiet && { echo "No changes"; exit 0; }
+            git commit -q -m "job: daily bank and planner update"
+            git push -q origin HEAD:main && exit 0
+            echo "Someone saved at the same time; retrying"
+          done
+          exit 1
