@@ -13,6 +13,9 @@ const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()
 
 // Device keys (from the setup link). Stored on this device only; never in the repo.
 const S={token:store.get('token'),exp:store.get('exp'),gem:store.get('gem'),calk:store.get('calk'),snap:store.get('snap'),queue:store.get('queue',[]),failed:store.get('failed',[]),busy:false,loading:false,error:'',ver:0};
+// Devices that had the old Google version kept its app password under the same name ('token') and its last screen ('snap').
+// Drop both once, so the old password is never sent to GitHub and the old screen (with old warnings) is not shown.
+if(store.get('v')!==2){if(S.token&&!/^(github_pat_|gh[pousr]_)/.test(S.token)){S.token=null;store.set('token',null)}S.snap=null;store.set('snap',null);store.set('v',2)}
 const save=()=>{store.set('queue',S.queue);store.set('failed',S.failed);store.set('snap',S.snap)};
 // Each update has an id the data repo remembers (last 150), so a resend never saves twice
 const SAFE_RETRY_MS=7*24*3600*1000;
