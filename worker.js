@@ -19,7 +19,7 @@ function gh(method, path, body, accept) {
   return { status: x.status, json: j, text: x.responseText };
 }
 function ghOk(r, what) {
-  if (r.status === 401) throw new Error('GitHub token not accepted. It may have expired: make a new one (Settings > This device).');
+  if (r.status === 401) { var tk = String(CFG.token || ''); throw new Error('GitHub token not accepted (app v15; the saved token ' + (!tk ? 'is empty' : /^(github_pat_|gh[pousr]_)/.test(tk) ? 'looks like a GitHub token, ' + tk.length + ' characters' : 'is not a GitHub token') + '). Make a new one, then Settings > Keys on this device.'); }
   if (r.status === 403 && /rate limit/i.test(r.text)) throw new Error('GitHub says slow down. Try again in a few minutes.');
   if (r.status === 404) throw new Error(what + ': not found. Check the token can see the repo.');
   if (r.status >= 300) throw new Error(what + ' failed (' + r.status + ')');
