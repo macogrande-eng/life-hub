@@ -159,7 +159,7 @@ function connect(text){const m=String(text).trim(),p=k=>{const x=(m.match(new Re
 // Setup link (#t=…) and home-screen shortcuts (#spend, #income, #bank)
 function route(){const x=location.hash.slice(1);if(!x)return;history.replaceState(null,'',location.pathname);
  if(x.startsWith('t='))return connect('#'+x);
- if(S.token&&S.snap){if(x==='bank')return nav.go('money');const f={spend:'spend',income:'income'}[x];if(f&&S.snap.money&&S.snap.money.on)F[f]()}}
+ if(S.token&&S.snap){if(x==='bank')return nav.go('money');if(x==='settings')return nav.go('settings');const o={keys:'keys',phone:'addPhone',brittany:'shareLink'}[x];if(o){nav.go('settings');return nav[o]()}const f={spend:'spend',income:'income'}[x];if(f&&S.snap.money&&S.snap.money.on)F[f]()}}
 addEventListener('hashchange',route);
 addEventListener('online',()=>{flush().then(()=>refresh())});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush().then(()=>refresh());}});
