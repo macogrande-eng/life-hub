@@ -71,7 +71,8 @@ lists(){const r=S.snap.appointments.filter(x=>x.category==='Reminder'||!x.date),
  ${card('Notes',n.length?n.map(x=>item(x.item,'','›',call('noteItem',x.row))):empty('No notes.'))}`},
 health(){const d=S.healthData;if(!d&&!S.healthLoading&&!S.healthError)loadHealth();return h`
  <div class="two"><button class="primary" data-f="${call('health')}">+ Log entry</button><button class="secondary" data-f="${call('profile')}">Edit profile</button></div>
- ${d?healthView(d):card('History',empty(S.healthError||'Loading…'),S.healthError?['Try again',call('go','health')]:undefined)}`},
+ ${d?healthView(d):card('History',empty(S.healthError||'Loading…'),S.healthError?['Try again',call('go','health')]:undefined)}
+ ${hhCard()}`},
 settings(){const s=S.snap.settings,m=S.snap.money,t=(l,sub,f)=>item(l,sub,'›',f);return h`
  <button class="link back" data-f="${call('go','home')}">‹ Home</button>
  ${m?card('Money',[t('Reset starting balances','Re-enter every balance',call('setup'))]):''}
@@ -92,7 +93,14 @@ function healthView(d){return h`
  ${card('Profile',d.profile.length?d.profile.map(p=>h`<div class="line col"><small>${p.field}</small><span>${p.value}</span>${p.notes?h`<small>${p.notes}</small>`:''}</div>`):empty('Empty.'))}
  ${card('Medical appointments',d.appointments.length?d.appointments.map(a=>h`<div class="line col"><span>${a.item}</span><small>${day(a.date)} ${a.time}</small></div>`):empty('None.'))}
  ${card('Last 30 days',d.log.length?d.log.map(l=>h`<div class="line col"><span>${l.item}${l.value!==''?': '+l.value:''}</span><small>${day(l.date)} · ${l.type}${l.notes?' · '+l.notes:''}</small></div>`):empty('Nothing logged.'))}`}
-async function loadHealth(){S.healthLoading=true;S.healthError='';try{S.healthData=await ask('healthView',{})}catch(e){S.healthError=navigator.onLine?e.message:"Couldn't load. Try again when online."}S.healthLoading=false;if(tab==='health')render()}
+// Health Hub's labs, weight, BP and weekly summary, from the copy it writes for Brittany's page (this token can read that repo).
+function hhCard(){const x=S.hh;if(!x)return'';if(x.error)return card('From Health Hub',empty(x.error));
+ const log=(x.log||[]).slice(0,25);
+ return card('From Health Hub',h`${log.length?log.map(l=>h`<div class="line col"><span>${l.item}${l.value!==''?': '+l.value:''}</span><small>${day(l.date)}${l.notes?' · '+l.notes:''}</small></div>`):empty('Nothing in the last 30 days.')}
+ ${empty('Labs, weight and BP from Health Hub, last 30 days. Updated '+String(x.asOf||'').replace('T',' ')+'. Add or fix them in Health Hub.')}`)}
+async function loadHH(){try{const r=await fetch('https://api.github.com/repos/'+CFG_OWNER+'/'+SHARE_REPO+'/contents/health-assistant.json',{cache:'no-store',headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github.raw+json'}});
+ S.hh=r.ok?await r.json():r.status===404?null:{error:'Couldn\'t load Health Hub data (HTTP '+r.status+').'}}catch(e){S.hh=S.hh||null}if(tab==='health')render()}
+async function loadHealth(){S.healthLoading=true;S.healthError='';loadHH();try{S.healthData=await ask('healthView',{})}catch(e){S.healthError=navigator.onLine?e.message:"Couldn't load. Try again when online."}S.healthLoading=false;if(tab==='health')render()}
 const C={log:[],draft:'',busy:false};
 async function chatSend(){const text=C.draft.trim();if(!text||C.busy)return;if(!navigator.onLine)return toast('Chat needs a connection',true);
  if(S.queue.length)return toast('Wait for pending updates to send first',true);
