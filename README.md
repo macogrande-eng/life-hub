@@ -8,7 +8,7 @@ A static web app (PWA) on GitHub Pages. **This repo is public: it holds code onl
 | Your data | private repo `life-hub-data` | One JSON file per area, in `data/` |
 | Brittany's view | private repo `brittany-share` | Only what Brittany may see. `health.html` reads only this |
 | Calendar | Google Apps Script (`calendar-script/Calendar.gs`) | Only creates and deletes Google Calendar events |
-| Bank feed | GitHub Actions in `life-hub-data` (`tools/bank.yml`, `tools/daily.js`) | SimpleFIN balances and transactions, daily ~6 AM Arizona time and on demand |
+| Bank feed | GitHub Actions in `life-hub-data` (`tools/bank.yml`, `tools/daily.js`) | SimpleFIN balances and transactions, about every 4 hours (5 AM to 9 PM Arizona time) and on demand |
 
 How a save works: the app's queue (`core.js`) sends each action to `worker.js`. The worker loads the latest
 `data/*.json` from `life-hub-data`, runs the action with the original backend code (`backend.js` on top of
