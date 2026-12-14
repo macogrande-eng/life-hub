@@ -7,6 +7,7 @@ const bar=(pct,cls,label)=>h`<div class="bar" role="img" aria-label="${label}"><
 const item=(main,sub,right,f,cls)=>h`<button class="item ${cls||''}" ${f?new Raw('data-f="'+esc(f)+'"'):new Raw('disabled')}><span>${main}<small>${sub}</small></span><b>${right}</b></button>`;
 const call=(...a)=>JSON.stringify(a);
 
+function asOfText(t){if(!t)return'';const d=new Date(t*1000),h=(Date.now()-d.getTime())/36e5;return(h<1?'bank updated '+Math.max(1,Math.round(h*60))+' min ago':h<48?'bank updated '+Math.round(h)+' h ago':'bank updated '+d.toLocaleDateString('en-US',{month:'short',day:'numeric'}))+(h>=30?' (old)':'')}
 function bankAge(f){const t=f&&f.accounts?Math.max(0,...f.accounts.filter(a=>a.place&&a.asOf).map(a=>a.asOf)):0;if(!t)return null;const d=new Date(t*1000);return{text:d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),stale:Date.now()-d.getTime()>2*864e5}}
 function banners(){const s=S.snap,m=s.money||{},ba=bankAge(s.feed);const warn=(m.on?m.warnings:[]).concat((s.warnings||[]).filter(w=>/daily job/i.test(w)));return h`
  ${S.error?h`<div class="warn">${S.error}</div>`:''}
@@ -83,9 +84,9 @@ settings(){const s=S.snap.settings,m=S.snap.money,t=(l,sub,f)=>item(l,sub,'›',
 function feedCard(s){const f=s.feed;if(!f)return'';const ready=f.plaidReady||f.simplefinReady;
  if(!ready)return card('Bank check (optional)',empty('Off. Everything works by hand. To turn it on, add the SimpleFIN secret to the life-hub-data repo (see README).'));
  return card('Bank check (optional)',h`
- ${f.accounts.map(a=>item(a.name+(a.mask?' ·'+a.mask:''),a.source+' · '+(a.place?'matched to '+a.place.slice(a.place.indexOf(':')+1):'tap to match'),money(a.balance),call('feedAccount',a.key)))}
+ ${f.accounts.map(a=>item(a.name+(a.mask?' ·'+a.mask:''),a.source+' · '+(a.place?'matched to '+a.place.slice(a.place.indexOf(':')+1):'tap to match')+(a.asOf?' · '+asOfText(a.asOf):''),money(a.balance),call('feedAccount',a.key)))}
  ${f.errors.map(e=>h`<div class="warn">${e}</div>`)}
- ${f.at?empty('Read '+f.at+'. Matched accounts update daily around 6 AM.'+(bankAge(f)?' Bank data as of '+bankAge(f).text+'.':'')):''}
+ ${f.at?empty('Read '+f.at+'. Matched accounts update about every 4 hours (5 and 9 AM, 1, 5 and 9 PM). Each bank sends new data on its own schedule, often once a day.'+(bankAge(f)?' Bank data as of '+bankAge(f).text+'.':'')):''}
  <button class="secondary" data-f="${call('feedRefresh')}">Check bank balances</button>
  ${f.plaidReady?h`<button class="secondary" data-f="${call('feedConnect')}">Connect a bank with Plaid (${f.plaidConnections} of 10 used)</button>`:''}
  ${f.pending?h`<button class="primary" data-f="${call('feedFinish')}">Finish Plaid connection</button>`:''}`)}

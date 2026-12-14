@@ -1,9 +1,11 @@
 # Copy of the workflow that lives in the private life-hub-data repo at .github/workflows/bank.yml
-# Daily around 6 AM Arizona time, and when the app's "Check bank balances" button is tapped.
+# About every 4 hours (5:17 and 9:17 AM, 1:17, 5:17 and 9:17 PM Arizona time), and when the app's "Check bank balances"
+# button is tapped. SimpleFIN asks for 24 requests a day or fewer; each run makes 2, so 5 runs leave room for taps.
+# Odd minute on purpose: SimpleFIN is busiest at the top of the hour.
 name: bank
 on:
   schedule:
-    - cron: '0 13 * * *'
+    - cron: '17 0,4,12,16,20 * * *'
   workflow_dispatch:
 permissions:
   contents: write
