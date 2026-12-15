@@ -49,10 +49,10 @@ home(){const s=S.snap,m=s.money,hb=s.habits,on=m&&m.on;return h`
  <div class="two"><button class="card" data-f="${call('setBal','acct:Savings')}"><span class="muted">Bill money (savings)</span><span class="amount small">${money(m.savings.balance)}</span></button><button class="card" data-f="${call('setBal','acct:Cash App')}"><span class="muted">Cash App balance</span><span class="amount small">${money(m.cash.balance)}</span></button></div>
  <button class="primary" data-f="${call('move')}">Move money</button>
  <div class="two"><button class="secondary" data-f="${call('spend')}">+ Purchase</button><button class="secondary" data-f="${call('scan')}">Scan receipt</button></div>
- <button class="secondary" data-f="${call('add')}">+ Add other</button>
+ <div class="two"><button class="secondary" data-f="${call('add')}">+ Add other</button><button class="secondary" data-f="${call('upload')}">Upload doc or screenshot</button></div>
  ${card('Bills',h`<p class="muted">${m.unpaidTotal?money(m.unpaidTotal)+' not paid yet':'All paid'}</p>${billRows(m)}`)}
  ${(s.debtDue||[]).some(x=>x.days<=14)?card('Debt payments coming',s.debtDue.filter(x=>x.days<=14).map(x=>item(x.name,dueText(x),money(x.amount),call('debt',x.name),x.days<=2?'due':''))):''}
- ${card('What I owe',h`<p><span class="amount small debt">${money(m.owedTotal)}</span></p>`,['See all',call('go','money')])}`:h`${startCard(m)}<button class="secondary" data-f="${call('add')}">+ Add other</button>`}
+ ${card('What I owe',h`<p><span class="amount small debt">${money(m.owedTotal)}</span></p>`,['See all',call('go','money')])}`:h`${startCard(m)}<div class="two"><button class="secondary" data-f="${call('add')}">+ Add other</button><button class="secondary" data-f="${call('upload')}">Upload doc or screenshot</button></div>`}
  ${card("Today's habits",hb.list.length?h`<div class="chips">${hb.list.map(x=>h`<button class="pill ${x.days.includes(hb.today)?'on':''}" aria-pressed="${x.days.includes(hb.today)}" data-f="${call('habit',x.name)}">${x.name} · ${x.count} this week</button>`)}</div>`:empty('No habits set. Add them in Settings.'))}`},
 money(){const s=S.snap,m=s.money;if(!m||!m.on)return startCard(m);return h`
  <button class="primary" data-f="${call('move')}">Move money</button>
@@ -64,7 +64,7 @@ money(){const s=S.snap,m=s.money;if(!m||!m.on)return startCard(m);return h`
  ${card('Incoming expenses',s.comingCosts.length?s.comingCosts.map(c=>item(c.name,'Due '+day(c.due),money(c.amount),call('comingItem',c.name))):empty('None.'),['Add',call('coming')])}
  ${feedCard(s)}`},
 calendar(){const a=S.snap.appointments.filter(x=>x.date);return h`
- <button class="primary" data-f="${call('appt',0)}">+ Appointment</button>
+ <div class="two"><button class="primary" data-f="${call('appt',0)}">+ Appointment</button><button class="secondary" data-f="${call('upload')}">From a screenshot</button></div>
  ${card('Scheduled',a.length?a.map(apptRow):empty('Nothing scheduled.'))}`},
 lists(){const r=S.snap.appointments.filter(x=>x.category==='Reminder'||!x.date),n=S.snap.needs;return h`
  <div class="two"><button class="primary" data-f="${call('reminder')}">+ Reminder</button><button class="secondary" data-f="${call('note')}">+ Note</button></div>
@@ -121,8 +121,9 @@ chatSave(i,j){const p=C.log[i].proposals[j];if(p.state)return;p.state='Sent to s
  act(p.action,p.data,p.text)},
 chatDrop(i,j){C.log[i].proposals[j].state='Cancelled';render()},
 chatClear(){C.log=[];render()},
+upload(){docPick()},
 go(t){tab=t;if(t==='health'){S.healthData=null;S.healthError=''}render();scrollTo(0,0)},
-add(){openSheet('Add',h`<div class="stack">${[['income','Money in'],['appt','Appointment'],['reminder','Reminder'],['note','Note'],['health','Health entry'],['coming','Incoming expense'],['scan','Scan receipt']].map(x=>h`<button class="secondary" data-f="${x[0]==='appt'?call('appt',0):call(x[0])}">${x[1]}</button>`)}</div>`)},
+add(){openSheet('Add',h`<div class="stack">${[['income','Money in'],['appt','Appointment'],['reminder','Reminder'],['note','Note'],['health','Health entry'],['coming','Incoming expense'],['scan','Scan receipt'],['upload','Upload doc or screenshot']].map(x=>h`<button class="secondary" data-f="${x[0]==='appt'?call('appt',0):call(x[0])}">${x[1]}</button>`)}</div>`)},
 habit(name){if(S.queue.some(q=>q.action==='checkHabit'&&q.data.habit===name))return;act('checkHabit',{habit:name,date:iso()},name)},
 send(){flush()},
 retry(i){const f=S.failed.splice(i,1)[0];act(f.action,f.data,f.label)},
@@ -168,7 +169,7 @@ function connect(text){const m=String(text).trim(),p=k=>{const x=(m.match(new Re
 // Setup link (#t=…) and home-screen shortcuts (#spend, #income, #bank)
 function route(){const x=location.hash.slice(1);if(!x)return;history.replaceState(null,'',location.pathname);
  if(x.startsWith('t='))return connect('#'+x);
- if(S.token&&S.snap){if(x==='bank')return nav.go('money');if(x==='settings')return nav.go('settings');const o={keys:'keys',phone:'addPhone',brittany:'shareLink'}[x];if(o){nav.go('settings');return nav[o]()}const f={spend:'spend',income:'income'}[x];if(f&&S.snap.money&&S.snap.money.on)F[f]()}}
+ if(S.token&&S.snap){if(x==='bank')return nav.go('money');if(x==='upload')return openSheet('Upload a document',h`<p class="muted">A PDF, a screenshot or photos (up to 6). Nothing is saved until you check it.</p><button class="primary" data-f="${call('upload')}">Pick a file</button>`);if(x==='shared')return docShared();if(x.startsWith('appt='))return docApptLink(x.slice(5));if(x==='settings')return nav.go('settings');const o={keys:'keys',phone:'addPhone',brittany:'shareLink'}[x];if(o){nav.go('settings');return nav[o]()}const f={spend:'spend',income:'income'}[x];if(f&&S.snap.money&&S.snap.money.on)F[f]()}}
 addEventListener('hashchange',route);
 addEventListener('online',()=>{flush().then(()=>refresh())});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush().then(()=>refresh());}});

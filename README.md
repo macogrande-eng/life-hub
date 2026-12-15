@@ -65,6 +65,7 @@ exactly as the old Sheet formulas did.
 | `state.json` | What the old script kept in its settings, minus every secret: `MONEY_V2`, `FEED_MAP` (bank account matches), `FEED_ACCOUNTS`, `FEED_LAST`, dismissed prompts (`dismiss|...`), `BRITTANY_LINK_EXP` |
 | `calendar-queue.json` | `{ "ops": [...] }` calendar changes waiting to be sent to the calendar script. Each op: `opId`, `type` (`create`, `createAllDay`, `createAllDaySeries`, `delete`, `deleteSeries`), `id` (`lh:<uuid>` or an old real Google event id), `title`, `start`/`end` or `date`, `recurrence`, `reminders` (minutes before), `description` |
 | `meta.json` | `version`, `recentOps` (last 150 saved action ids, for safe resends), migration notes |
+| `../docs/` | Originals kept from **Upload doc or screenshot** when "Keep a copy" is ticked (`YYYY-MM-DD-title.jpg/pdf`). The app never reads them back |
 | `feed-cache.json` | Written only by the bank job: `at`, `balances`, `transactions` (raw SimpleFIN replies, no access link) |
 
 Never put tokens, keys or the SimpleFIN access link in any file. Those live on devices or in repo secrets.

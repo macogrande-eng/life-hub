@@ -4,7 +4,7 @@ function openSheet(title,body){const s=$('#sheet');s.innerHTML=h`<div class="pan
 function field(f){const id='f_'+f.n,v=f.v??'';
  if(f.t==='chips')return h`<fieldset><legend>${f.l}</legend><div class="chips">${f.o.map(o=>h`<label class="chip"><input type="radio" name="${f.n}" value="${o}" ${o===v?'checked':''}><span>${o}</span></label>`)}</div></fieldset>`;
  if(f.t==='select')return h`<label for="${id}">${f.l}<select id="${id}" name="${f.n}">${f.o.map(o=>{const[val,txt]=Array.isArray(o)?o:[o,o];return h`<option value="${val}" ${String(val)===String(v)?'selected':''}>${txt}</option>`})}</select></label>`;
- if(f.t==='check')return h`<label class="check"><input type="checkbox" name="${f.n}" ${v?'checked':''}> ${f.l}</label>`;
+ if(f.t==='check')return h`<label class="${f.sep?'check sep':'check'}"><input type="checkbox" name="${f.n}" ${v?'checked':''}> ${f.l}</label>`;
  const t=f.t==='money'?'text':f.t||'text';
  return h`<label for="${id}">${f.l}<input id="${id}" name="${f.n}" type="${t}" value="${v}" ${f.t==='money'?new Raw('inputmode="decimal" autocomplete="off"'):''} ${f.req?'required':''} ${f.list?new Raw('list="'+f.n+'_l"'):''} ${f.big?new Raw('class="big"'):''}></label>${f.list?h`<datalist id="${f.n}_l">${f.list.map(x=>h`<option value="${x}">`)}</datalist>`:''}`}
 // o: {title, fields, ok, submit(data), note, extra:[[label,fn,danger]]}
