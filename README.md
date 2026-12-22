@@ -25,6 +25,9 @@ device and are sent later.
 
 When app files change, bump the cache name in `sw.js`.
 
+Merging to `main` releases the app and also changes the code the bank job runs. `tools/check.js` tests both with made-up data
+on every pull request: don't merge if it fails. Run it yourself with `node tools/check.js`.
+
 ---
 
 ## `life-hub-data` file format (version 1)

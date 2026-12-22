@@ -1,0 +1,19 @@
+# Tests every pull request with made-up data before it can go live. Merging to main releases the app AND
+# changes the code the bank job runs, so a red X here means: do not merge.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tools/check.js
